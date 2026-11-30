@@ -15,6 +15,7 @@
 | `Firmware/CloudLadder/Drivers/` | STM32CubeF4 HAL 与 CMSIS 驱动源文件（CubeMX 生成拷贝） |
 | `Firmware/CloudLadder/MDK-ARM/CloudLadder.uvprojx` | Keil uVision 工程入口 |
 | `D:\stm32cubemx` | 本机 STM32CubeMX 安装位置（不在仓库中） |
+| `https://github.com/LMN-SCUT/2026_TUOZHU` | GitHub 项目仓库（本地 remote：`origin`，默认分支：`main`） |
 | `原始硬件资料/开发板资料/04_开发板硬件原理图.pdf` | OpenCTR H60 原理图，核对板载硬件连接 |
 | `原始硬件资料/开发板资料/05_开发板补充资料.pdf` | OpenCTR H60 开发手册，核对资源、EXP 引脚与电气信息 |
 | `原始硬件资料/HC-05/HC-05_Datasheet.pdf` | HC-05 串口蓝牙模块资料与 I/O 电气范围 |

@@ -41,3 +41,9 @@
 - Decision: 使用 STM32Cube FW_F4 V1.28.3 和 HSI 16 MHz，避免依赖未核实的板载外部晶振参数。步进 EN 保持 MCU 输入态；舵机 PWM 按 50 Hz/1500 µs 配置但不启动；蜂鸣器因有效极性未知而保持输入态；OLED 未确认，SPI1 不启用。工程只建外设初始化，不增加动作或通信应用逻辑。
 - Verification: STM32CubeMX 生成成功；Keil uVision 5.14 / ARM Compiler 5.05u1 构建成功，0 errors、0 warnings，生成 AXF/HEX。核对 .ioc 与生成代码中的引脚映射。未在 OpenCTR H60 上下载、接线或进行电气/传感器测试。
 - Status/follow-up: C-04 完成。待确认 TB6600 光耦驱动接口/EN 极性、电机铭牌相电流、MPU6050 模块上拉与 I²C 地址、限位与急停硬接线、OLED 型号后，再实现实际控制和通信逻辑。
+
+## 2026-11-30 / 配置 GitHub 远程仓库
+- Changed: `README.md` 和 `location.md` 登记项目仓库地址 `https://github.com/LMN-SCUT/2026_TUOZHU`、本地 remote 名称 `origin` 及默认分支 `main`。
+- Decision: 远程仓库为空且 GitHub 默认分支为 `main`；将本地默认工作分支对齐到 `main`，后续推送目标为 `origin/main`。
+- Verification: GitHub API 确认仓库公开且默认分支为 `main`；`git ls-remote` 显示无远程 refs。首次推送将在本次工作结束前执行。
+- Status/follow-up: 配置本地 `origin` 并推送当前基线提交。

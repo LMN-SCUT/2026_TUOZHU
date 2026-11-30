@@ -11,3 +11,9 @@
 - Decision: 不配置远程或推送；硬件选型与总体思路已由团队确定，待整理的器件/接线资料将作为引脚分配依据。
 - Verification: 检查 Git 状态与待提交文件；尚未创建提交。
 - Status/follow-up: 首次提交待完成；收到硬件清单后更新接口表并进行引脚分配。
+
+## 2026-11-30 / OpenCTR H60 候选引脚分配
+- Changed: 更新 `hardware_interfaces.md`、`communication_protocols.md`、`requirements_status.md` 和 `location.md`；根据 OpenCTR H60 手册登记 HC-05 UART4、SPI1 OLED 条件映射、两路 STEP/DIR/EN 候选脚、MG996 舵机接口、板载 IMU/LED/蜂鸣器及限位/急停输入候选。
+- Decision: 避开板载 QMI8658A 与 USB 调试 UART1；复用板载舵机、LED、蜂鸣器接口。急停必须有硬件切断路径。OLED/步进驱动器接口未有确切型号，映射明确标为候选，不作为可直接接线的最终表。
+- Verification: 用 pdftotext 与渲染图核对 OpenCTR H60 手册 EXP J5 脚位和复用资源；核对 HC-05 数据手册 I/O 供电范围为 1.8–3.6 V。没有固件工程，未编译或上板验证。
+- Status/follow-up: C-02 部分完成、C-03 候选映射已登记。需提供步进驱动器、OLED、外置梯端 IMU、限位/急停型号与手机 APP 协议后，才能最终核线和实现固件。

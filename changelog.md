@@ -45,5 +45,5 @@
 ## 2026-11-30 / 配置 GitHub 远程仓库
 - Changed: `README.md` 和 `location.md` 登记项目仓库地址 `https://github.com/LMN-SCUT/2026_TUOZHU`、本地 remote 名称 `origin` 及默认分支 `main`。
 - Decision: 远程仓库为空且 GitHub 默认分支为 `main`；将本地默认工作分支对齐到 `main`，后续推送目标为 `origin/main`。
-- Verification: GitHub API 确认仓库公开且默认分支为 `main`；`git ls-remote` 显示无远程 refs。首次推送将在本次工作结束前执行。
-- Status/follow-up: 配置本地 `origin` 并推送当前基线提交。
+- Verification: GitHub API 确认仓库公开且默认分支为 `main`；首次推送成功，新建 `origin/main` 并设置本地 `main` 跟踪该分支。
+- Status/follow-up: 项目远程已就绪；后续提交推送至 `origin/main`。

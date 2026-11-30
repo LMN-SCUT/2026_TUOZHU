@@ -17,3 +17,9 @@
 - Decision: 避开板载 QMI8658A 与 USB 调试 UART1；复用板载舵机、LED、蜂鸣器接口。急停必须有硬件切断路径。OLED/步进驱动器接口未有确切型号，映射明确标为候选，不作为可直接接线的最终表。
 - Verification: 用 pdftotext 与渲染图核对 OpenCTR H60 手册 EXP J5 脚位和复用资源；核对 HC-05 数据手册 I/O 供电范围为 1.8–3.6 V。没有固件工程，未编译或上板验证。
 - Status/follow-up: C-02 部分完成、C-03 候选映射已登记。需提供步进驱动器、OLED、外置梯端 IMU、限位/急停型号与手机 APP 协议后，才能最终核线和实现固件。
+
+## 2026-11-30 / 登记 TB6600 与梯端 MPU6050 引脚
+- Changed: `hardware_interfaces.md` 和 `communication_protocols.md` 更新为 TB6600 两路 STEP/DIR/EN 映射及 MPU6050 I²C2 PB10/PB11；限位改为 PA11/PA12，驱动使能改为 PA2/PA3；状态表记录 OLED 未确认。
+- Decision: 保留板载 QMI8658A 作可选本体参考，梯端测角单独使用 MPU6050；避开 PB10/PB11 作为 TB6600 EN，释放给 I²C2。TB6600 光耦输入需按模块版本选驱动级，EN 极性不猜定。
+- Verification: 对照 OpenCTR H60 EXP J5 引脚图核对 PB10/PB11、PA2/PA3、PA11/PA12、PD2 的引出和复用；静态审查引脚无重复分配。未接线、编译或上板验证。
+- Status/follow-up: 等待 OLED 型号/接口、TB6600 模块版本和输入电气参数、MPU6050 模块供电/上拉细节、限位与急停回路确认后冻结接线表。

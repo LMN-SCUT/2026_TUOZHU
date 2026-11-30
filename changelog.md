@@ -23,3 +23,9 @@
 - Decision: 保留板载 QMI8658A 作可选本体参考，梯端测角单独使用 MPU6050；避开 PB10/PB11 作为 TB6600 EN，释放给 I²C2。TB6600 光耦输入需按模块版本选驱动级，EN 极性不猜定。
 - Verification: 对照 OpenCTR H60 EXP J5 引脚图核对 PB10/PB11、PA2/PA3、PA11/PA12、PD2 的引出和复用；静态审查引脚无重复分配。未接线、编译或上板验证。
 - Status/follow-up: 等待 OLED 型号/接口、TB6600 模块版本和输入电气参数、MPU6050 模块供电/上拉细节、限位与急停回路确认后冻结接线表。
+
+## 2026-11-30 / 确认有线 MPU6050 与 HC-05 UART 参数
+- Changed: 更新 `hardware_interfaces.md`、`communication_protocols.md`、`requirements_status.md`，将梯端 MPU6050 确认为有线 I²C2，HC-05 带底板模块的 MCU UART 目标设为 115200、8N1，记录电池/降压模块由团队确认容量充足；登记步进电机 0.5/0.7 扭矩值但保留单位与型号待核。
+- Decision: 手机 SPP 是透明无线串口链路，115200 配置针对 HC-05 与 STM32 的 UART 两端；步进扭矩不能唯一推导绕组电流，因此 TB6600 电流档不按扭矩猜测。
+- Verification: 检查接口表中的线缆、电源、UART 和步进驱动安全说明；未做电气测量、编译或实物通信测试。
+- Status/follow-up: 仍需记录步进电机型号/单位/相电流与线序、TB6600 模块版本、电源额定参数、MPU6050 模块 I²C 上拉/地址、限位/急停器件及 OLED 型号。

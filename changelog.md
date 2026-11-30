@@ -35,3 +35,9 @@
 - Decision: 本轮不臆造手机命令帧；MCU 到 TB6600/MG996 的控制接口待驱动实现后再按实际代码登记。MPU6050 I²C 作为板级外设链路单独说明。
 - Verification: 文档检查通过，核对手机 SPP 透明字节链路与 MCU UART 配置边界；未进行模块 AT 配置或蓝牙收发实测。
 - Status/follow-up: 等待手机 APP 命令/控件协议或确认自研 APP 后，再冻结应用层帧格式、命令集及失联处理。
+
+## 2026-11-30 / 创建 STM32F407 HAL 工程骨架
+- Changed: 新建 `Firmware/CloudLadder/` CubeMX/MDK-ARM HAL 工程；配置 TB6600 STEP/DIR GPIO、保持输入态的 EN 候选脚、限位/急停输入、MPU6050 I²C2、HC-05 UART4、MG996 的 TIM8 CH1 PWM、板载 LED/蜂鸣器；更新 README、硬件接口表、需求状态、location 和 `.gitignore`。
+- Decision: 使用 STM32Cube FW_F4 V1.28.3 和 HSI 16 MHz，避免依赖未核实的板载外部晶振参数。步进 EN 保持 MCU 输入态；舵机 PWM 按 50 Hz/1500 µs 配置但不启动；蜂鸣器因有效极性未知而保持输入态；OLED 未确认，SPI1 不启用。工程只建外设初始化，不增加动作或通信应用逻辑。
+- Verification: STM32CubeMX 生成成功；Keil uVision 5.14 / ARM Compiler 5.05u1 构建成功，0 errors、0 warnings，生成 AXF/HEX。核对 .ioc 与生成代码中的引脚映射。未在 OpenCTR H60 上下载、接线或进行电气/传感器测试。
+- Status/follow-up: C-04 完成。待确认 TB6600 光耦驱动接口/EN 极性、电机铭牌相电流、MPU6050 模块上拉与 I²C 地址、限位与急停硬接线、OLED 型号后，再实现实际控制和通信逻辑。

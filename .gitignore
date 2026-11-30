@@ -1,0 +1,9 @@
+# Keil uVision build outputs and user-specific workspace state
+Firmware/CloudLadder/MDK-ARM/CloudLadder/
+Firmware/CloudLadder/MDK-ARM/*.uvoptx
+Firmware/CloudLadder/MDK-ARM/*.uvguix.*
+Firmware/CloudLadder/MDK-ARM/build.log
+Firmware/CloudLadder/MDK-ARM/*.lst
+
+# STM32CubeMX transient generation files
+Firmware/CloudLadder/MXTmpFiles/

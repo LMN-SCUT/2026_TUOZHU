@@ -52,3 +52,10 @@
 - Decision: 手机命令只选择四种高层模式，不直接发送电机动作；手动 D/H 单位为 mm，按赛题和实测行程限幅。UART2 占用原 TB6600 EN 候选脚，TB6600 ENA 不接 MCU，安全切断依赖独立硬件急停/断电回路。K230 应用数据协议留待视觉输出约定后定义。
 - Verification: 由 CubeMX 生成 USART2 HAL 初始化，核对 PA2/PA3 复用及 115200、8N1；Keil MDK 构建通过（0 errors、0 warnings），协议命令和赛题目标范围静态检查通过。未做手机 APP、K230 或实物 UART 联调。
 - Status/follow-up: 确认 APP 是否支持 LF 文本帧；确定固定模式 D/H 常量；确认 K230 实际板卡 IO32/IO33 电气与复用；定义视觉目标/就绪/失联帧并核验 TB6600 硬件急停链路。
+- Verification: Keil MDK 构建通过，0 errors、0 warnings；协议解析静态审查覆盖 CRLF/LF、字段数、序号、手动范围、重复序号和缓冲溢出。未与手机 SPP 或实物 HC-05 联调。
+
+## 2026-12-02 / 实现 HC-05 手机 SPP 测试驱动
+- Changed: 新建 `Firmware/CloudLadder/Inc/bluetooth.h` 和 `Firmware/CloudLadder/Src/bluetooth.c`；加入 UART4 中断接收、LF/CRLF 帧解析、命令白名单、序号范围/目标校验、重复序号应答缓存、ACK/NACK 回传和板载 LED 模式指示。将 UART4 IRQ 配置写入 CubeMX NVIC 配置；更新通信、硬件、需求、README 和位置索引。
+- Decision: 测试阶段只验证手机命令收发，不调用 TB6600/MG996 驱动；FIXED/MANUAL/RETRACT 以不同 LED 组合指示，VISION 闪烁后返回 NOT_READY。手机端先用 Android SPP 串口终端，自有 Android App 暂不在本仓库范围。
+- Verification: Keil uVision 5.14 全量重建通过，0 errors、0 warnings，HEX 已生成；核对 UART4 115200/8N1、中断重接收、帧长度、CRLF、参数范围、重复序号和错误回包。未在 HC-05/OpenCTR 实物上联调。
+- Status/follow-up: 用支持 LF/CRLF 行尾的 Android SPP 终端按协议示例验证 ACK/NACK 与 LED；确认手机端应用行尾设置和 HC-05 配对；后续再实现实际动作状态机和 K230 视觉帧。

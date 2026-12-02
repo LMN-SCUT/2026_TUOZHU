@@ -24,7 +24,7 @@
 
 ## 后续开发入口
 
-使用 STM32CubeMX 打开 `Firmware/CloudLadder/CloudLadder.ioc` 修改外设配置；使用 Keil uVision 打开 `Firmware/CloudLadder/MDK-ARM/CloudLadder.uvprojx` 构建。当前已生成可构建工程，包含手机 HC-05 UART4 和 K230 UART2 外设初始化；四类手机命令解析、K230 视觉报文、外设应用逻辑与安全状态机仍待实现。步进驱动输入电路、限位/急停接线及 OLED 型号确认后，再扩展驱动和界面。
+使用 STM32CubeMX 打开 `Firmware/CloudLadder/CloudLadder.ioc` 修改外设配置；使用 Keil uVision 打开 `Firmware/CloudLadder/MDK-ARM/CloudLadder.uvprojx` 构建。HC-05 UART4 文本接收测试驱动已实现，能解析模式命令并用板载 LED 指示；当前不驱动电机/舵机。手机联调可用支持 SPP 和 LF 行尾的 Android 蓝牙串口终端；自有手机 App 尚未包含在本仓库。K230 UART2 已初始化，视觉帧和运动安全状态机待实现。
 
 本机 STM32CubeMX 安装位置记录为 `D:\stm32cubemx`；该路径不属于仓库，换电脑后需安装 CubeMX 和 STM32Cube FW_F4 V1.28.3。
 

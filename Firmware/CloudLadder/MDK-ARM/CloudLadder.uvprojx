@@ -387,6 +387,11 @@
           <GroupName>Application/User</GroupName>
           <Files>
             <File>
+              <FileName>bluetooth.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Src/bluetooth.c</FilePath>
+            </File>
+            <File>
               <FileName>main.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Src/main.c</FilePath>

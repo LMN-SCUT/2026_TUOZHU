@@ -53,6 +53,8 @@ void HAL_TIM_MspPostInit(TIM_HandleTypeDef *htim);
 
 /* Exported functions prototypes ---------------------------------------------*/
 void Error_Handler(void);
+void Bluetooth_Init(void);
+void Bluetooth_Process(void);
 
 /* USER CODE BEGIN EFP */
 

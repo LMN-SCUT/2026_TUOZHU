@@ -55,6 +55,10 @@ STATE,<mode>,<run_state>\n
 
 该文本帧是自研/可配置手机 APP 的 V1 草案；若现成 APP 不能发送 LF 分隔文本，需按 APP 能力调整 framing，但保留四个命令语义、单位、范围及 ACK/NACK 规则。帧校验字段、遥测字段和蓝牙断连中动作处理策略待协议实现前确认。急停必须由独立硬件回路完成，不能依赖手机命令。
 
+当前固件阶段为手机联调测试：STM32 通过 UART4 中断接收 CRLF/LF 文本帧，在主循环校验命令、更新板载 LED 模式指示并回 ACK/NACK；ACK 只表示测试固件识别/接受该命令，不代表云梯已运动。FIXED 点亮 PB0、MANUAL 点亮 PB1、RETRACT 两灯点亮；VISION 收到后闪烁 PB1 三次并返回 `NOT_READY`。当前仓库未包含手机 App，手机侧可先使用支持 SPP、可配置 LF 行尾的 Android 蓝牙串口终端进行联调；iOS/HC-05 SPP 兼容性需另行验证。
+
+Android 串口终端测试步骤：与 HC-05 配对并连接 SPP，串口端按 115200/8N1、无流控配置；发送端行尾设为 LF 或 CRLF。依次发送 `CMD,1,FIXED`、`CMD,2,MANUAL,800,1200`、`CMD,3,RETRACT`、`CMD,4,VISION`，观察 ACK/NACK 与 LED。自有 App 后续采用“连接状态 + 四个模式按钮 + 手动 D/H 数字输入 + 异步 ACK/STATE 显示”的界面；按钮只发送一次命令，等待响应期间禁用重复点击。
+
 ## 2. K230 ↔ 主控 MCU 视觉链路
 
 K230 通过独立异步 UART 与 STM32 通信，和 HC-05 手机链路分开。当前只确定物理连接候选，视觉数据帧/应用协议暂未定义。

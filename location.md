@@ -12,6 +12,8 @@
 | `Firmware/CloudLadder/CloudLadder.ioc` | STM32CubeMX 配置：STM32F407VET6、GPIO、I²C2、UART4/USART2、TIM8 PWM |
 | `Firmware/CloudLadder/Inc/` | HAL 工程头文件和 MCU 配置 |
 | `Firmware/CloudLadder/Src/` | HAL 主程序、时钟、外设/MSP 和中断初始化 |
+| `Firmware/CloudLadder/Inc/bluetooth.h` | HC-05 测试驱动的初始化和主循环处理接口 |
+| `Firmware/CloudLadder/Src/bluetooth.c` | UART4 中断接收、命令解析、ACK/NACK 回包和 LED 测试指示 |
 | `Firmware/CloudLadder/Drivers/` | STM32CubeF4 HAL 与 CMSIS 驱动源文件（CubeMX 生成拷贝） |
 | `Firmware/CloudLadder/MDK-ARM/CloudLadder.uvprojx` | Keil uVision 工程入口 |
 | `D:\stm32cubemx` | 本机 STM32CubeMX 安装位置（不在仓库中） |

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-02 / 舵机调平实机验证（StdPeriph 独立工程）
+- Changed: 新增 `Firmware/Leveling_StdPeriph/`，含调平主程序、厂商驱动、STM32F4xx 标准外设库与 Keil 工程，以及该目录的 `README.md`；更新 `location.md`；`hardware_interfaces.md` 的舵机与梯端 IMU 两行补充实测结论。
+- Decision: 调平算法先在 StdPeriph 独立工程上实机调通，再移植进 HAL 主线，避免同时调试外设层和算法层。舵机改用 S5(PB8/TIM10)——实测 TIM8 通道无脉冲输出；IMU 暂用 PA6/PA7 软件 I²C 验证算法，迁移时改走 I²C2。
+- Verification: 实机跑通，稳态倾角在 0° 附近波动约 ±1°，舵机指令变化 0.1~0.3 刻度；开机方向自检能识别正反装；断电重启后能自动就位。未做长时间连续运行和振动工况验证。
+- Status/follow-up: 待迁移到 `Firmware/CloudLadder` HAL 工程；PA6/PA7 与 OLED SPI1 候选脚冲突，OLED 定型后需重新分配；单舵机只能修正一个轴的倾斜。
+
 ## 2026-11-30 / 项目启动与赛题需求基线
 - Changed: 新建 `README.md`、`requirements_status.md`、`hardware_interfaces.md`、`communication_protocols.md`、`location.md`，记录项目目的、PPT 中的尺寸/质量/动作/评分约束、实施节点和文件索引。
 - Decision: 以开题 PPT 为需求来源；当前目录无固件源码、无 Git 仓库、无板卡和外设选型，因此本次先建立可复用的项目基线，不虚构引脚、协议或控制参数。

@@ -58,7 +58,7 @@
 - Decision: 三个步频单位 steps/s，初始限幅 ±1000；遥控数据 500 ms 超时后归零并回待机。正负方向需实物低速校准；VISION 暂不驱动。TB6600 光耦输入需 8–15 mA 驱动级，ENA 悬空时保持锁定；急停须硬件断电。
 - Verification: Keil uVision 全量重建通过，0 errors、0 warnings；静态检查确认电脑串口和三轴引脚映射。尚未进行实机串口或步进电机测试。
 - Verification: Keil uVision 全量构建通过，0 errors、0 warnings；静态核对 USART2/PD5-PD6 和三轴 STEP/DIR 映射；已依据 TB6600 手册登记光耦输入电流要求。尚未实机串口/电机测试。
-- Status/follow-up: 新分支待推送。接线/电机点动前完成三路缓冲驱动级、方向/步频校准、限位与急停回路。
+- Status/follow-up: `feature/wired-manual-serial-control` 已推送至 `origin`。接线/电机点动前完成三路缓冲驱动级、方向/步频校准、限位与急停回路。
 
 ## 2026-12-02 / 实现 HC-05 手机 SPP 测试驱动
 - Changed: 新建 `Firmware/CloudLadder/Inc/bluetooth.h` 和 `Firmware/CloudLadder/Src/bluetooth.c`；加入 UART4 中断接收、LF/CRLF 帧解析、命令白名单、序号范围/目标校验、重复序号应答缓存、ACK/NACK 回传和板载 LED 模式指示。将 UART4 IRQ 配置写入 CubeMX NVIC 配置；更新通信、硬件、需求、README 和位置索引。
@@ -68,4 +68,4 @@
 
 ## 2026-12-02 / 线控分支构建验证
 - Verification: Keil uVision 全量重建成功，0 errors、0 warnings，生成 HEX。静态检查确认 UART2 PD5/PD6、三轴 STEP/DIR（PC2/3、PC4/5、PA2/3）、模式及控制帧实现。
-- Status/follow-up: 准备推送功能分支；实机接线前必须完成 TB6600 8–15 mA 光耦缓冲驱动、方向/步频低速校准和独立急停回路验证。
+- Status/follow-up: 功能分支已推送至 `origin/feature/wired-manual-serial-control`；实机接线前必须完成 TB6600 8–15 mA 光耦缓冲驱动、方向/步频低速校准和独立急停回路验证。

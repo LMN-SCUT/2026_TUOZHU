@@ -9,7 +9,7 @@
 | `communication_protocols.md` | 固件通信接口约定登记 |
 | `changelog.md` | 变更与 AI 交接记录 |
 | `instruction.md` | 项目文档与 Git 工作规范 |
-| `Firmware/CloudLadder/CloudLadder.ioc` | STM32CubeMX 配置：STM32F407VET6、GPIO、I²C2、UART4、TIM8 PWM |
+| `Firmware/CloudLadder/CloudLadder.ioc` | STM32CubeMX 配置：STM32F407VET6、GPIO、I²C2、UART4/USART2、TIM8 PWM |
 | `Firmware/CloudLadder/Inc/` | HAL 工程头文件和 MCU 配置 |
 | `Firmware/CloudLadder/Src/` | HAL 主程序、时钟、外设/MSP 和中断初始化 |
 | `Firmware/CloudLadder/Drivers/` | STM32CubeF4 HAL 与 CMSIS 驱动源文件（CubeMX 生成拷贝） |

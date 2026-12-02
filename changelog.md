@@ -47,3 +47,8 @@
 - Decision: 远程仓库为空且 GitHub 默认分支为 `main`；将本地默认工作分支对齐到 `main`，后续推送目标为 `origin/main`。
 - Verification: GitHub API 确认仓库公开且默认分支为 `main`；首次推送成功，新建 `origin/main` 并设置本地 `main` 跟踪该分支。
 - Status/follow-up: 项目远程已就绪；后续提交推送至 `origin/main`。
+## 2026-12-02 / 定义手机云梯命令并接入 K230 UART
+- Changed: 更新 `communication_protocols.md`，定义 `FIXED`、`MANUAL`、`RETRACT`、`VISION` 四类手机模式命令及 LF 文本帧、ACK/NACK/STATE 响应草案；登记 K230 IO32/IO33 与主控 UART2 交叉接线。更新 `hardware_interfaces.md`、`requirements_status.md`、`README.md`、`location.md`；CubeMX 工程启用 USART2 异步 UART，PA2=TX、PA3=RX。
+- Decision: 手机命令只选择四种高层模式，不直接发送电机动作；手动 D/H 单位为 mm，按赛题和实测行程限幅。UART2 占用原 TB6600 EN 候选脚，TB6600 ENA 不接 MCU，安全切断依赖独立硬件急停/断电回路。K230 应用数据协议留待视觉输出约定后定义。
+- Verification: 由 CubeMX 生成 USART2 HAL 初始化，核对 PA2/PA3 复用及 115200、8N1；Keil MDK 构建通过（0 errors、0 warnings），协议命令和赛题目标范围静态检查通过。未做手机 APP、K230 或实物 UART 联调。
+- Status/follow-up: 确认 APP 是否支持 LF 文本帧；确定固定模式 D/H 常量；确认 K230 实际板卡 IO32/IO33 电气与复用；定义视觉目标/就绪/失联帧并核验 TB6600 硬件急停链路。

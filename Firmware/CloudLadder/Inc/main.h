@@ -63,10 +63,6 @@ void Error_Handler(void);
 #define STEP_A_GPIO_Port GPIOC
 #define DIR_A_Pin GPIO_PIN_3
 #define DIR_A_GPIO_Port GPIOC
-#define EN_A_SAFE_INPUT_Pin GPIO_PIN_2
-#define EN_A_SAFE_INPUT_GPIO_Port GPIOA
-#define EN_B_SAFE_INPUT_Pin GPIO_PIN_3
-#define EN_B_SAFE_INPUT_GPIO_Port GPIOA
 #define STEP_B_Pin GPIO_PIN_4
 #define STEP_B_GPIO_Port GPIOC
 #define DIR_B_Pin GPIO_PIN_5

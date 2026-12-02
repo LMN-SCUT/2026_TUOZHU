@@ -51,11 +51,21 @@
 - Changed: 更新 `communication_protocols.md`，定义 `FIXED`、`MANUAL`、`RETRACT`、`VISION` 四类手机模式命令及 LF 文本帧、ACK/NACK/STATE 响应草案；登记 K230 IO32/IO33 与主控 UART2 交叉接线。更新 `hardware_interfaces.md`、`requirements_status.md`、`README.md`、`location.md`；CubeMX 工程启用 USART2 异步 UART，PA2=TX、PA3=RX。
 - Decision: 手机命令只选择四种高层模式，不直接发送电机动作；手动 D/H 单位为 mm，按赛题和实测行程限幅。UART2 占用原 TB6600 EN 候选脚，TB6600 ENA 不接 MCU，安全切断依赖独立硬件急停/断电回路。K230 应用数据协议留待视觉输出约定后定义。
 - Verification: 由 CubeMX 生成 USART2 HAL 初始化，核对 PA2/PA3 复用及 115200、8N1；Keil MDK 构建通过（0 errors、0 warnings），协议命令和赛题目标范围静态检查通过。未做手机 APP、K230 或实物 UART 联调。
-- Status/follow-up: 确认 APP 是否支持 LF 文本帧；确定固定模式 D/H 常量；确认 K230 实际板卡 IO32/IO33 电气与复用；定义视觉目标/就绪/失联帧并核验 TB6600 硬件急停链路。
-- Verification: Keil MDK 构建通过，0 errors、0 warnings；协议解析静态审查覆盖 CRLF/LF、字段数、序号、手动范围、重复序号和缓冲溢出。未与手机 SPP 或实物 HC-05 联调。
+- Status/follow-up: 之后由本分支改用电脑 USB 串口三轴遥控；本分支方案如下。
+
+## 2026-12-02 / 电脑串口三轴手动遥控分支
+- Changed: 从 `main` 新建 `feature/wired-manual-serial-control`。将 HC-05 源码移入 `Firmware/CloudLadder/Archive/Bluetooth/`；电脑串口改走板载 CH9102/USART2 PD5-PD6；PA2/PA3 分配第三步进轴收线。新增 `serial_control.c`、`stepper_control.c` 和 MODE/CTRL 三模式、三步频协议。
+- Decision: 三个步频单位 steps/s，初始限幅 ±1000；遥控数据 500 ms 超时后归零并回待机。正负方向需实物低速校准；VISION 暂不驱动。TB6600 光耦输入需 8–15 mA 驱动级，ENA 悬空时保持锁定；急停须硬件断电。
+- Verification: Keil uVision 全量重建通过，0 errors、0 warnings；静态检查确认电脑串口和三轴引脚映射。尚未进行实机串口或步进电机测试。
+- Verification: Keil uVision 全量构建通过，0 errors、0 warnings；静态核对 USART2/PD5-PD6 和三轴 STEP/DIR 映射；已依据 TB6600 手册登记光耦输入电流要求。尚未实机串口/电机测试。
+- Status/follow-up: 新分支待推送。接线/电机点动前完成三路缓冲驱动级、方向/步频校准、限位与急停回路。
 
 ## 2026-12-02 / 实现 HC-05 手机 SPP 测试驱动
 - Changed: 新建 `Firmware/CloudLadder/Inc/bluetooth.h` 和 `Firmware/CloudLadder/Src/bluetooth.c`；加入 UART4 中断接收、LF/CRLF 帧解析、命令白名单、序号范围/目标校验、重复序号应答缓存、ACK/NACK 回传和板载 LED 模式指示。将 UART4 IRQ 配置写入 CubeMX NVIC 配置；更新通信、硬件、需求、README 和位置索引。
 - Decision: 测试阶段只验证手机命令收发，不调用 TB6600/MG996 驱动；FIXED/MANUAL/RETRACT 以不同 LED 组合指示，VISION 闪烁后返回 NOT_READY。手机端先用 Android SPP 串口终端，自有 Android App 暂不在本仓库范围。
 - Verification: Keil uVision 5.14 全量重建通过，0 errors、0 warnings，HEX 已生成；核对 UART4 115200/8N1、中断重接收、帧长度、CRLF、参数范围、重复序号和错误回包。未在 HC-05/OpenCTR 实物上联调。
 - Status/follow-up: 用支持 LF/CRLF 行尾的 Android SPP 终端按协议示例验证 ACK/NACK 与 LED；确认手机端应用行尾设置和 HC-05 配对；后续再实现实际动作状态机和 K230 视觉帧。
+
+## 2026-12-02 / 线控分支构建验证
+- Verification: Keil uVision 全量重建成功，0 errors、0 warnings，生成 HEX。静态检查确认 UART2 PD5/PD6、三轴 STEP/DIR（PC2/3、PC4/5、PA2/3）、模式及控制帧实现。
+- Status/follow-up: 准备推送功能分支；实机接线前必须完成 TB6600 8–15 mA 光耦缓冲驱动、方向/步频低速校准和独立急停回路验证。

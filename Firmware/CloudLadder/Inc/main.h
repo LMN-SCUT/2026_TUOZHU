@@ -53,8 +53,14 @@ void HAL_TIM_MspPostInit(TIM_HandleTypeDef *htim);
 
 /* Exported functions prototypes ---------------------------------------------*/
 void Error_Handler(void);
-void Bluetooth_Init(void);
-void Bluetooth_Process(void);
+void SerialControl_Init(void);
+void SerialControl_Process(void);
+void StepperControl_Init(void);
+void StepperControl_SetSpeeds(int16_t axis1_steps_s,
+                              int16_t axis2_steps_s,
+                              int16_t axis3_steps_s);
+void StepperControl_Stop(void);
+void StepperControl_Tick(void);
 
 /* USER CODE BEGIN EFP */
 
@@ -65,6 +71,10 @@ void Bluetooth_Process(void);
 #define STEP_A_GPIO_Port GPIOC
 #define DIR_A_Pin GPIO_PIN_3
 #define DIR_A_GPIO_Port GPIOC
+#define STEP_REEL_Pin GPIO_PIN_2
+#define STEP_REEL_GPIO_Port GPIOA
+#define DIR_REEL_Pin GPIO_PIN_3
+#define DIR_REEL_GPIO_Port GPIOA
 #define STEP_B_Pin GPIO_PIN_4
 #define STEP_B_GPIO_Port GPIOC
 #define DIR_B_Pin GPIO_PIN_5

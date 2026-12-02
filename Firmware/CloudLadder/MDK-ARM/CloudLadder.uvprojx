@@ -387,9 +387,14 @@
           <GroupName>Application/User</GroupName>
           <Files>
             <File>
-              <FileName>bluetooth.c</FileName>
+              <FileName>serial_control.c</FileName>
               <FileType>1</FileType>
-              <FilePath>../Src/bluetooth.c</FilePath>
+              <FilePath>../Src/serial_control.c</FilePath>
+            </File>
+            <File>
+              <FileName>stepper_control.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Src/stepper_control.c</FilePath>
             </File>
             <File>
               <FileName>main.c</FileName>

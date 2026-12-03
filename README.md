@@ -26,6 +26,15 @@
 
 电脑 USB 连接 OpenCTR H60 板载通信口；CH9102 与 USART2 的内部接线为 TXD→PD6/RX、PD5/TX→RXD。协议和步进映射见 `communication_protocols.md`、`hardware_interfaces.md`。使用 Keil uVision 打开 `Firmware/CloudLadder/MDK-ARM/CloudLadder.uvprojx` 构建。K230 的 UART4 接口和自动视觉协议尚未配置、定义。
 
+Windows 键盘点动工具位于 `tools/pc_controller/controller.py`。安装依赖后用 `py tools/pc_controller/controller.py COM7` 启动；方向键控制仰角，W/S 控制伸缩，D/A 控制收线，空格停止，Esc 退出并回到待机。默认速度为 100 steps/s，可用 `--elevation-rate`、`--extension-rate`、`--reel-rate` 分别设置。
+
+```powershell
+py -m pip install -r tools/pc_controller/requirements.txt
+py tools/pc_controller/controller.py COM7
+```
+
+启动前关闭串口调试助手以释放 COM 口。程序每 100 ms 发送最新三轴控制帧；松开按键会停止对应轴，空格锁止全部轴直到松开点动键。终端失去焦点时速度清零，恢复焦点后需先松开控制键再点动。物理正负方向和安全速度仍需在硬件台架上确认。
+
 本机 STM32CubeMX 安装位置记录为 `D:\stm32cubemx`；该路径不属于仓库，换电脑后需安装 CubeMX 和 STM32Cube FW_F4 V1.28.3。
 
 ## GitHub 仓库

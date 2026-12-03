@@ -9,7 +9,7 @@
 | `communication_protocols.md` | 固件通信接口约定登记 |
 | `changelog.md` | 变更与 AI 交接记录 |
 | `instruction.md` | 项目文档与 Git 工作规范 |
-| `Firmware/CloudLadder/CloudLadder.ioc` | STM32CubeMX 配置：STM32F407VET6、GPIO、I²C2、电脑 USART2、TIM8 PWM；蓝牙已弃用，K230 UART4 尚未配置 |
+| `Firmware/CloudLadder/CloudLadder.ioc` | STM32CubeMX 配置：STM32F407VET6、GPIO、I²C2、电脑 USART2、TIM10/PB8 舵机 PWM；蓝牙已弃用，K230 UART4 尚未配置 |
 | `Firmware/CloudLadder/Inc/` | HAL 工程头文件和 MCU 配置 |
 | `Firmware/CloudLadder/Src/` | HAL 主程序、时钟、外设/MSP 和中断初始化 |
 | `Firmware/CloudLadder/Archive/Bluetooth/` | 已彻底弃用的 HC-05 历史驱动，仅供追溯，不属于当前方案 |

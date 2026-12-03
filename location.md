@@ -17,7 +17,7 @@
 | `Firmware/CloudLadder/Drivers/` | STM32CubeF4 HAL 与 CMSIS 驱动源文件（CubeMX 生成拷贝） |
 | `Firmware/CloudLadder/MDK-ARM/CloudLadder.uvprojx` | Keil uVision 工程入口 |
 | `Firmware/Leveling_StdPeriph/README.md` | 调平独立工程的说明：实测接线、控制原理与参数 |
-| `Firmware/Leveling_StdPeriph/Robot/main.c` | 调平主程序：方向自检 + PI + 输出限速 |
+| `Firmware/Leveling_StdPeriph/Robot/main.c` | 调平主程序：上电寻平 + PI + 误差限幅 + 传感器故障保护 |
 | `Firmware/Leveling_StdPeriph/Robot/main_STABLE_v1.c` | 已验证稳定的备份版本 |
 | `Firmware/Leveling_StdPeriph/Driver/` | 厂商 StdPeriph 驱动（舵机、按键、EEPROM、板载 IMU 等） |
 | `Firmware/Leveling_StdPeriph/Libraries/` | STM32F4xx 标准外设库与 CMSIS |

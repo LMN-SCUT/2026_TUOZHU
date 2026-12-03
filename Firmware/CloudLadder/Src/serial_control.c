@@ -25,7 +25,9 @@ typedef enum
 typedef struct
 {
   uint16_t sequence;
-  int16_t axis_steps_s[3];
+  int16_t elevation_steps_s;
+  int16_t extension_steps_s;
+  int16_t reel_steps_s;
   char response[48];
 } ControlFrame_t;
 
@@ -226,7 +228,12 @@ static void HandleControlCommand(char **fields, uint8_t count)
         reason = "RANGE";
         break;
       }
-      frame.axis_steps_s[i] = speeds[i];
+    }
+    if (reason == NULL)
+    {
+      frame.elevation_steps_s = speeds[0];
+      frame.extension_steps_s = speeds[1];
+      frame.reel_steps_s = speeds[2];
     }
   }
 
@@ -237,7 +244,9 @@ static void HandleControlCommand(char **fields, uint8_t count)
   }
   else
   {
-    StepperControl_SetSpeeds(frame.axis_steps_s[0], frame.axis_steps_s[1], frame.axis_steps_s[2]);
+    StepperControl_SetSpeeds(frame.elevation_steps_s,
+                             frame.extension_steps_s,
+                             frame.reel_steps_s);
     last_control_frame_tick = HAL_GetTick();
     HAL_GPIO_WritePin(GPIOB, LED_RUN_Pin, GPIO_PIN_RESET);
     (void)snprintf(frame.response, sizeof(frame.response), "ACK,%u,REMOTE\r\n",

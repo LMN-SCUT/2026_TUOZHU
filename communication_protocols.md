@@ -37,14 +37,14 @@ MODE,VISION\n
 ### 三轴控制帧
 
 ```text
-CTRL,<seq>,<axis1_steps_s>,<axis2_steps_s>,<reel_steps_s>\n
+CTRL,<seq>,<elevation_steps_s>,<extension_steps_s>,<reel_steps_s>\n
 ```
 
 | 控制量 | 机构 | STEP | DIR |
 | --- | --- | --- | --- |
-| `axis1_steps_s` | 伸缩电推杆 1 | PC2 | PC3 |
-| `axis2_steps_s` | 伸缩电推杆 2 | PC4 | PC5 |
-| `reel_steps_s` | 收/放线 | PA2 | PA3 |
+| `elevation_steps_s` | 仰角轴（0.7 N·m，2 mm 导程） | PC4 | PC5 |
+| `extension_steps_s` | 伸缩轴（暂定 0.5 N·m，2 mm 导程） | PC2 | PC3 |
+| `reel_steps_s` | 收/放线（0.5 N·m） | PA2 | PA3 |
 
 控制量是十进制有符号整数，单位为 steps/s，合法范围为 -1000 至 +1000；越界整帧拒绝并返回 `RANGE`，0 表示停止。正负方向与实际伸/缩、收/放线的对应关系须首次低速点动确认。`seq` 是 0–65535 的十进制序号；相同序号的控制帧只重发上一次响应，不重复执行新控制量。
 

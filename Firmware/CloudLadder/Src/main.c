@@ -275,7 +275,8 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOE_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOC, STEP_A_Pin|DIR_A_Pin|STEP_B_Pin|DIR_B_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOC, STEP_EXTENSION_Pin|DIR_EXTENSION_Pin|
+                           STEP_ELEVATION_Pin|DIR_ELEVATION_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOA, STEP_REEL_Pin|DIR_REEL_Pin, GPIO_PIN_RESET);
@@ -283,8 +284,9 @@ static void MX_GPIO_Init(void)
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOB, LED_RUN_Pin|LED_STATUS_Pin, GPIO_PIN_RESET);
 
-  /*Configure GPIO pins : STEP_A_Pin DIR_A_Pin STEP_B_Pin DIR_B_Pin */
-  GPIO_InitStruct.Pin = STEP_A_Pin|DIR_A_Pin|STEP_B_Pin|DIR_B_Pin;
+  /*Configure GPIO pins : STEP_EXTENSION_Pin DIR_EXTENSION_Pin STEP_ELEVATION_Pin DIR_ELEVATION_Pin */
+  GPIO_InitStruct.Pin = STEP_EXTENSION_Pin|DIR_EXTENSION_Pin|
+                        STEP_ELEVATION_Pin|DIR_ELEVATION_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;

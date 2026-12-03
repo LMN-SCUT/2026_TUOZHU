@@ -20,8 +20,8 @@ typedef struct
 
 TIM_HandleTypeDef htim6;
 static StepperAxis_t axes[3] = {
-    {GPIOC, STEP_A_Pin, GPIOC, DIR_A_Pin, 0, 0U, 0U, 0U, 0U, 0U},
-    {GPIOC, STEP_B_Pin, GPIOC, DIR_B_Pin, 0, 0U, 0U, 0U, 0U, 0U},
+    {GPIOC, STEP_ELEVATION_Pin, GPIOC, DIR_ELEVATION_Pin, 0, 0U, 0U, 0U, 0U, 0U},
+    {GPIOC, STEP_EXTENSION_Pin, GPIOC, DIR_EXTENSION_Pin, 0, 0U, 0U, 0U, 0U, 0U},
     {GPIOA, STEP_REEL_Pin, GPIOA, DIR_REEL_Pin, 0, 0U, 0U, 0U, 0U, 0U}};
 
 void StepperControl_Init(void)
@@ -47,13 +47,13 @@ void StepperControl_Init(void)
   }
 }
 
-void StepperControl_SetSpeeds(int16_t axis1_steps_s,
-                              int16_t axis2_steps_s,
-                              int16_t axis3_steps_s)
+void StepperControl_SetSpeeds(int16_t elevation_steps_s,
+                              int16_t extension_steps_s,
+                              int16_t reel_steps_s)
 {
-  axes[0].requested_steps_s = axis1_steps_s;
-  axes[1].requested_steps_s = axis2_steps_s;
-  axes[2].requested_steps_s = axis3_steps_s;
+  axes[0].requested_steps_s = elevation_steps_s;
+  axes[1].requested_steps_s = extension_steps_s;
+  axes[2].requested_steps_s = reel_steps_s;
 }
 
 void StepperControl_Stop(void)

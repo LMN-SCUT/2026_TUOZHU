@@ -4,7 +4,7 @@
 
 ## 当前项目状态
 
-当前功能分支 `feature/wired-manual-serial-control` 使用电脑 USB 虚拟 COM 口手动遥控三台步进电机，模式为待机、遥控和视觉预留。蓝牙（含 HC-05/SPP）已彻底弃用，归档源码仅作历史追溯。USB 串口控制超时会将步频清零并回待机。TB6600 光耦缓冲电路和硬件急停确认前，需谨慎进行台架点动测试。
+当前功能分支 `feature/wired-manual-serial-control` 使用电脑通过板载 CH9102/USART2 虚拟 COM 口手动遥控三台步进电机，模式为待机、遥控和视觉预留。串口控制超时会将步频清零并回待机。TB6600 光耦缓冲电路和硬件急停确认前，需谨慎进行台架点动测试。
 
 ## 方案边界与软件职责
 
@@ -24,7 +24,7 @@
 
 ## 后续开发入口
 
-电脑通过 OpenCTR H60 板载 USB 通信口连接 USART2/PD5-PD6，协议和步进映射见 `communication_protocols.md`、`hardware_interfaces.md`。使用 Keil uVision 打开 `Firmware/CloudLadder/MDK-ARM/CloudLadder.uvprojx` 构建。K230 的 UART4 接口和自动视觉协议尚未配置、定义。
+电脑 USB 连接 OpenCTR H60 板载通信口；CH9102 与 USART2 的内部接线为 TXD→PD6/RX、PD5/TX→RXD。协议和步进映射见 `communication_protocols.md`、`hardware_interfaces.md`。使用 Keil uVision 打开 `Firmware/CloudLadder/MDK-ARM/CloudLadder.uvprojx` 构建。K230 的 UART4 接口和自动视觉协议尚未配置、定义。
 
 本机 STM32CubeMX 安装位置记录为 `D:\stm32cubemx`；该路径不属于仓库，换电脑后需安装 CubeMX 和 STM32Cube FW_F4 V1.28.3。
 

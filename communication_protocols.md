@@ -10,11 +10,9 @@
 | 手动遥控 | `REMOTE` | 电脑串口连续发送三个轴的有符号步频，主控输出 STEP/DIR |
 | 视觉预留 | `VISION` | 当前保留模式切换接口；K230 视觉控制帧尚未定义，进入该模式时三个轴停止 |
 
-蓝牙通信（包括 HC-05/SPP）已彻底弃用，不属于当前项目通信方案。活动固件、硬件配置和协议均不启用蓝牙；归档目录中的旧驱动只供历史追溯，不得用于当前集成。
-
 ## 电脑 ↔ OpenCTR H60
 
-电脑用 USB 线连接 OpenCTR H60 的 USB 通信口，板载 CH9102 提供虚拟 COM 口。此接口连接 STM32F407 的 USART2（异步 UART）PD5/PD6：PD5=主控 TX、PD6=主控 RX。
+电脑通过 USB 线连接 OpenCTR H60 的 USB 通信口，板载 CH9102 将 USB 虚拟 COM 转为 STM32F407 的 USART2（异步 UART）。板内串口接线为：CH9102 TXD→PD6（USART2_RX），PD5（USART2_TX）→CH9102 RXD，共地。使用板载 USB 口时无需另接 USB-UART 转换器或跳线。
 
 | 参数 | 值 |
 | --- | --- |
@@ -73,10 +71,6 @@ MODE,IDLE\n
 ## K230 视觉接口（后续）
 
 未来 K230 视觉接口计划使用 UART4（PC10/PC11），但当前 CubeMX 与固件尚未配置或初始化该接口。未来 `VISION` 模式下由 K230 提供自主伸缩目标；就绪、目标值、更新率、有效期、失联和错误帧须另行定义。当前 `VISION` 模式保持所有电机停止，不代表视觉自动动作已实现。
-
-## 已弃用的通信方案
-
-旧手机—HC-05 SPP 通信方案及 `FIXED`、`MANUAL`、`RETRACT`、`VISION` 手机命令仅保留在历史 changelog 和 `Firmware/CloudLadder/Archive/Bluetooth/` 中，不是当前协议。不得据此编写、接线或测试当前固件。
 
 ## MCU ↔ TB6600
 

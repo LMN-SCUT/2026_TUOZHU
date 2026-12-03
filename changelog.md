@@ -93,3 +93,7 @@
 ## 2026-12-03 / 明确电脑 UART2 线控接线
 - Changed: 当前通信文档统一为电脑 USB→板载 CH9102→USART2，并列出 PD5/PD6 交叉收发关系；移除当前文档中的旧手机协议说明。
 - Verification: 静态核对文档、CubeMX 引脚和 USART2 115200 配置一致。
+
+## 2026-12-03 / 板载验证电脑线控协议
+- Changed: 记录 OpenCTR H60 上 `MODE`/`CTRL` 连续收发及约 500 ms 超时退回 `IDLE` 的板测结果。
+- Verification: ACK、CTRL 应答及超时状态均收到；未验证步进电机实际运动。

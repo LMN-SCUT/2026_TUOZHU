@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-03 / 舵机 PWM 通道按实测改为 S5（TIM10）
+- Changed: `hardware_interfaces.md` 舵机行由 PC6/TIM8_CH1 改为 S5/PB8/TIM10_CH1，并补充实测过程与供电要求；「关键待确认项」新增第 8 条（TIM8 需示波器复核）和第 9 条（步进定时器与 10 kHz 中断频率的实测依据）。
+- Decision: 采用逐通道扫描的实机结果——TIM8 CH1~CH4 无输出、S5 正常，因此舵机走 S5；PC6 保留为待复核项，未删除，避免掩盖可能的驱动配置问题。步进中断频率锁定 10 kHz，不再上调。
+- Verification: 舵机在 S5 上完成调平闭环，稳态倾角波动约 ±0.5°，寻平后长时间保持不动；S1~S4 在同程序下完全无动作。步进电机与 TB6600 尚未接入，脉冲输出未验证。
+- Status/follow-up: 待用示波器确认 PC6 是否有 50 Hz 脉冲以定性 TIM8 问题；本分支仅改文档，未涉及梯端 IMU（I²C2）与电脑线控（USART2 PD5/PD6）两行的调整，留待原作者处理。
+
 ## 2026-11-30 / 项目启动与赛题需求基线
 - Changed: 新建 `README.md`、`requirements_status.md`、`hardware_interfaces.md`、`communication_protocols.md`、`location.md`，记录项目目的、PPT 中的尺寸/质量/动作/评分约束、实施节点和文件索引。
 - Decision: 以开题 PPT 为需求来源；当前目录无固件源码、无 Git 仓库、无板卡和外设选型，因此本次先建立可复用的项目基线，不虚构引脚、协议或控制参数。

@@ -24,6 +24,14 @@
 
 板载验证：`MODE`、连续 `CTRL` 命令的收发与应答正常；停止刷新后约 500 ms 收到超时状态并退回 `IDLE`。本次未验证步进电机实际运动。
 
+### OLED 显示目标位置
+
+```text
+TARGET,<H_mm>,<D_mm>\n
+```
+
+H 范围为 0–1600 mm，D 范围为 400–1400 mm。该帧只更新主控保存的显示目标，不参与电机控制；有效值可由 `SerialControl_GetTargetPosition` 供 OLED 模块读取，MCU 复位后需重新设置。成功响应 `ACK,TARGET,<H_mm>,<D_mm>\r\n`；格式错误或超范围响应 `NACK,TARGET,BAD_FORMAT\r\n` 或 `NACK,TARGET,RANGE\r\n`。遥控程序可在运行中多次改设；改设时先停车并进入 `IDLE`，设置完成后再恢复 `REMOTE`。
+
 ### 模式命令
 
 ```text

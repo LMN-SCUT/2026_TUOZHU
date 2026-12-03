@@ -26,6 +26,7 @@ POLL_PERIOD_S = 0.010
 RATE_LIMIT_STEPS_S = 1000
 
 VK_ESCAPE = 0x1B
+VK_F2 = 0x71
 VK_SPACE = 0x20
 VK_UP = 0x26
 VK_DOWN = 0x28
@@ -171,6 +172,18 @@ def positive_rate(value: str) -> int:
     return rate
 
 
+def parse_target_value(prompt: str, minimum: int, maximum: int) -> int:
+    while True:
+        try:
+            value = int(input(prompt).strip())
+        except ValueError:
+            print("Enter a whole number in millimeters.")
+            continue
+        if minimum <= value <= maximum:
+            return value
+        print(f"Enter a value from {minimum} to {maximum} mm.")
+
+
 def read_serial_lines(
     port: serial.Serial,
     stop_event: threading.Event,
@@ -231,7 +244,8 @@ def run() -> int:
     was_focused = False
 
     print(f"Opening {args.port} at {BAUD_RATE} 8N1...")
-    print("Hold ↑/↓: 仰角 | W/S: 伸缩 | D/A: 收线 | Space: stop all | Esc: stop and exit")
+    print("Hold ↑/↓: 仰角 | W/S: 伸缩 | D/A: 收线 | Space: stop all")
+    print("F2: set/change OLED target H/D | Esc: stop and exit")
     print("Rates (+/- steps/s): elevation={}, extension={}, reel={}".format(*rates))
     print("Keys are active only while this terminal is focused. Physical directions need calibration.")
     print("Release all jog keys once to arm the keyboard controls.")
@@ -263,7 +277,7 @@ def run() -> int:
                         require_release = True
                         new_speeds = (0, 0, 0)
                     elif require_release:
-                        if not keys_down:
+                        if not keys_down and not key_is_down(VK_F2) and not key_is_down(VK_ESCAPE):
                             require_release = False
                         new_speeds = (0, 0, 0)
                     elif space_stop_latched:
@@ -273,6 +287,38 @@ def run() -> int:
 
                     if focused and key_is_down(VK_ESCAPE):
                         break
+
+                    if focused and key_is_down(VK_F2):
+                        require_release = True
+                        current_speeds = (0, 0, 0)
+                        sequence = send_control(port, sequence, current_speeds)
+                        time.sleep(0.02)
+                        send_line(port, "MODE,IDLE")
+                        time.sleep(0.05)
+                        print("Enter the new display target. Motors are stopped while setting it.")
+                        height_mm = parse_target_value("Target height H (0-1600 mm): ", 0, 1600)
+                        span_mm = parse_target_value("Target span D (400-1400 mm): ", 400, 1400)
+                        send_line(port, f"TARGET,{height_mm},{span_mm}")
+                        expected_target_ack = f"ACK,TARGET,{height_mm},{span_mm}"
+                        target_acknowledged = False
+                        target_ack_deadline = time.monotonic() + 1.0
+                        while time.monotonic() < target_ack_deadline:
+                            try:
+                                line = rx_queue.get(timeout=0.05)
+                            except queue.Empty:
+                                continue
+                            print(f"MCU: {line}")
+                            if line == expected_target_ack:
+                                target_acknowledged = True
+                                break
+                        send_line(port, "MODE,REMOTE")
+                        next_control_at = time.monotonic()
+                        if target_acknowledged:
+                            print(f"Target set to H={height_mm} mm, D={span_mm} mm; remote mode resumed.")
+                        else:
+                            print("Target was not acknowledged; previous display target may remain. Remote mode resumed.")
+                        time.sleep(0.15)
+                        continue
 
                     if focused != was_focused:
                         print("Terminal focused; controls enabled." if focused
@@ -293,7 +339,8 @@ def run() -> int:
                             line = rx_queue.get_nowait()
                         except queue.Empty:
                             break
-                        print(f"MCU: {line}")
+                        if not (line.startswith("ACK,") and line.endswith(",REMOTE")):
+                            print(f"MCU: {line}")
                         if line == "STATE,IDLE,TIMEOUT":
                             current_speeds = (0, 0, 0)
                             require_release = True

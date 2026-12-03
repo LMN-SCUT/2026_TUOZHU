@@ -2,6 +2,7 @@
 #include "stepper_control.h"
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,6 +12,9 @@
 #define CONTROL_SEQUENCE_MAX 65535UL
 #define CONTROL_TIMEOUT_MS 500U
 #define CONTROL_RATE_LIMIT 1000L
+#define TARGET_HEIGHT_MAX_MM 1600UL
+#define TARGET_SPAN_MIN_MM 400UL
+#define TARGET_SPAN_MAX_MM 1400UL
 #define TEST_MODE_SWITCHING 0U
 
 extern UART_HandleTypeDef huart2;
@@ -41,6 +45,9 @@ static uint32_t last_control_frame_tick;
 static bool sequence_valid;
 static uint16_t last_sequence;
 static char last_sequence_response[48];
+static uint16_t target_height_mm;
+static uint16_t target_span_mm;
+static bool target_position_valid;
 
 static void SerialControl_SendLine(const char *line)
 {
@@ -259,6 +266,34 @@ static void HandleControlCommand(char **fields, uint8_t count)
   SerialControl_SendLine(frame.response);
 }
 
+static void HandleTargetCommand(char **fields, uint8_t count)
+{
+  uint32_t height_value;
+  uint32_t span_value;
+  char response[48];
+
+  if (count != 3U)
+  {
+    SerialControl_SendLine("NACK,TARGET,BAD_FORMAT\r\n");
+    return;
+  }
+  if (!ParseUnsigned(fields[1], TARGET_HEIGHT_MAX_MM, &height_value) ||
+      !ParseUnsigned(fields[2], TARGET_SPAN_MAX_MM, &span_value) ||
+      span_value < TARGET_SPAN_MIN_MM)
+  {
+    SerialControl_SendLine("NACK,TARGET,RANGE\r\n");
+    return;
+  }
+
+  target_height_mm = (uint16_t)height_value;
+  target_span_mm = (uint16_t)span_value;
+  target_position_valid = true;
+  (void)snprintf(response, sizeof(response), "ACK,TARGET,%u,%u\r\n",
+                 (unsigned int)target_height_mm,
+                 (unsigned int)target_span_mm);
+  SerialControl_SendLine(response);
+}
+
 static void HandleFrame(const char *frame)
 {
   char work[SERIAL_RX_FRAME_CAPACITY];
@@ -280,6 +315,10 @@ static void HandleFrame(const char *frame)
   {
     HandleControlCommand(fields, count);
   }
+  else if (strcmp(fields[0], "TARGET") == 0)
+  {
+    HandleTargetCommand(fields, count);
+  }
   else
   {
     (void)snprintf(response, sizeof(response), "NACK,FRAME,UNKNOWN_CMD\r\n");
@@ -295,6 +334,9 @@ void SerialControl_Init(void)
   control_mode = CONTROL_MODE_IDLE;
   sequence_valid = false;
   last_sequence_response[0] = '\0';
+  target_height_mm = 0U;
+  target_span_mm = 0U;
+  target_position_valid = false;
   StepperControl_Stop();
   HAL_GPIO_WritePin(GPIOB, LED_RUN_Pin|LED_STATUS_Pin, GPIO_PIN_SET);
   if (HAL_UART_Receive_IT(&huart2, &rx_byte, 1U) != HAL_OK)
@@ -336,6 +378,17 @@ void SerialControl_Process(void)
     return;
   }
   HandleFrame(frame);
+}
+
+bool SerialControl_GetTargetPosition(uint16_t *height_mm, uint16_t *span_mm)
+{
+  if (!target_position_valid || height_mm == NULL || span_mm == NULL)
+  {
+    return false;
+  }
+  *height_mm = target_height_mm;
+  *span_mm = target_span_mm;
+  return true;
 }
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)

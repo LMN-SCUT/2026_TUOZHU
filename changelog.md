@@ -98,7 +98,7 @@
 - Changed: 记录 OpenCTR H60 上 `MODE`/`CTRL` 连续收发及约 500 ms 超时退回 `IDLE` 的板测结果。
 - Verification: ACK、CTRL 应答及超时状态均收到；未验证步进电机实际运动。
 
-## 2026-12-03 / 新增 Windows 键盘点动工具
-- Changed: 新增 `tools/pc_controller/controller.py` 与依赖清单；更新 README、位置索引和需求状态。
-- Decision: 方向键/WASD 按住点动，100 ms 周期发送三轴心跳；松键清零对应轴，空格锁止全停，Esc 发停机帧并回 `IDLE`。默认 100 steps/s；仅终端前台接收按键，焦点变化后需松键重新启用。
-- Verification: Python 语法检查和控制量映射静态测试通过；未连接开发板或验证电机运动。
+## 2026-12-03 / Windows 键盘点动与 OLED 目标输入
+- Changed: 新增 `tools/pc_controller/controller.py` 和依赖清单；增加 `TARGET` H/D 保存命令及 OLED 读取接口；更新通信协议、README、位置索引和需求状态。
+- Decision: 方向键/WASD 按住点动，100 ms 发送三轴心跳；松键清零，空格锁止，Esc 回 `IDLE`。F2 可重复修改 H/D，输入期间先停机并切 `IDLE`，完成后恢复 `REMOTE`。目标位置只供显示，不控制运动。
+- Verification: Python 语法、键位映射、停机锁存、CTRL/TARGET 帧和参数范围静态检查通过；未连接开发板或验证电机/OLED。

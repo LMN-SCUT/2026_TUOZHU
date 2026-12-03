@@ -26,7 +26,7 @@
 
 电脑 USB 连接 OpenCTR H60 板载通信口；CH9102 与 USART2 的内部接线为 TXD→PD6/RX、PD5/TX→RXD。协议和步进映射见 `communication_protocols.md`、`hardware_interfaces.md`。使用 Keil uVision 打开 `Firmware/CloudLadder/MDK-ARM/CloudLadder.uvprojx` 构建。K230 的 UART4 接口和自动视觉协议尚未配置、定义。
 
-Windows 键盘点动工具位于 `tools/pc_controller/controller.py`。安装依赖后用 `py tools/pc_controller/controller.py COM7` 启动；方向键控制仰角，W/S 控制伸缩，D/A 控制收线，空格停止，Esc 退出并回到待机。默认速度为 100 steps/s，可用 `--elevation-rate`、`--extension-rate`、`--reel-rate` 分别设置。
+Windows 键盘点动工具位于 `tools/pc_controller/controller.py`。安装依赖后用 `py tools/pc_controller/controller.py COM7` 启动；方向键控制仰角，W/S 控制伸缩，D/A 控制收线，空格停止，F2 可在运行中设置或修改 OLED 显示用目标 H/D，Esc 退出并回到待机。修改目标前程序会先停止电机。默认速度为 100 steps/s，可用 `--elevation-rate`、`--extension-rate`、`--reel-rate` 分别设置。
 
 ```powershell
 py -m pip install -r tools/pc_controller/requirements.txt

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-03 / 三轴步进串口协议
+- Changed: 新增 `Firmware/StepperSerial/PROTOCOL.md`，完整定义三轴步进的串口协议；`location.md` 登记该文件。
+- Decision: 协议在团队原 `MODE`/`CTRL` 基础上只做增补（`TEST`/`STOP`/`STAT`/心跳），保持向后兼容，原有上位机程序无需改动。实际执行速度上限设为 300 步/秒，并加入单轴互锁、500ms 看门狗、速度削顶三重保护。
+- Verification: 已在 StdPeriph 实机上验证 `MODE`/`CTRL`/`TEST`/`STAT` 的收发与错误码；单轴互锁与看门狗已实测触发。步进电机与 TB6600 尚未接入，脉冲输出未验证。
+- Status/follow-up: 待接入驱动器后标定细分、方向、速度上限与软限位；通信口 USART2(PD5/PD6) 尚未启用。
+
 ## 2026-11-30 / 项目启动与赛题需求基线
 - Changed: 新建 `README.md`、`requirements_status.md`、`hardware_interfaces.md`、`communication_protocols.md`、`location.md`，记录项目目的、PPT 中的尺寸/质量/动作/评分约束、实施节点和文件索引。
 - Decision: 以开题 PPT 为需求来源；当前目录无固件源码、无 Git 仓库、无板卡和外设选型，因此本次先建立可复用的项目基线，不虚构引脚、协议或控制参数。

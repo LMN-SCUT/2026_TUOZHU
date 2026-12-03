@@ -69,3 +69,9 @@
 ## 2026-12-02 / 线控分支构建验证
 - Verification: Keil uVision 全量重建成功，0 errors、0 warnings，生成 HEX。静态检查确认 UART2 PD5/PD6、三轴 STEP/DIR（PC2/3、PC4/5、PA2/3）、模式及控制帧实现。
 - Status/follow-up: 功能分支已推送至 `origin/feature/wired-manual-serial-control`；实机接线前必须完成 TB6600 8–15 mA 光耦缓冲驱动、方向/步频低速校准和独立急停回路验证。
+
+## 2026-12-03 / 全面弃用蓝牙，统一线控协议
+- Changed: 将活动通信文档统一为电脑 USB 虚拟 COM/USART2 的 MODE/CTRL 三轴协议；从当前硬件状态和需求清单移除 HC-05；在 communication_protocols.md 明确旧手机蓝牙命令不再有效。移除活动固件中未使用的 UART4 初始化/MSP/IRQ，并从 CubeMX .ioc 去掉旧 UART4/PC10-PC11 配置。更新需求 R-10 为电脑 USB 线控已确定。
+- Decision: 蓝牙（含 HC-05/SPP）彻底弃用。K230 UART4/PC10-PC11 仅作为未来接口候选，目前不配置、不视为已接入。归档驱动和历史变更记录保留作追溯。
+- Verification: 静态搜索活动文档/固件配置确认不再将 HC-05/蓝牙描述为当前链路；检查 UART4 已从 .ioc、main.c、MSP 和 IRQ 路径移除，电脑串口协议与 USART2 保留；Keil 工程文件和模型资产的既有未提交改动保留未纳入本次提交。未执行 Keil 构建或实机测试。
+- Status/follow-up: 请以电脑 USB 串口 115200/8N1 发送 MODE/CTRL 帧；K230 UART4 待后续重新配置。

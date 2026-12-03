@@ -9,10 +9,10 @@
 | `communication_protocols.md` | 固件通信接口约定登记 |
 | `changelog.md` | 变更与 AI 交接记录 |
 | `instruction.md` | 项目文档与 Git 工作规范 |
-| `Firmware/CloudLadder/CloudLadder.ioc` | STM32CubeMX 配置：STM32F407VET6、GPIO、I²C2、UART4/USART2、TIM8 PWM |
+| `Firmware/CloudLadder/CloudLadder.ioc` | STM32CubeMX 配置：STM32F407VET6、GPIO、I²C2、电脑 USART2、TIM8 PWM；蓝牙已弃用，K230 UART4 尚未配置 |
 | `Firmware/CloudLadder/Inc/` | HAL 工程头文件和 MCU 配置 |
 | `Firmware/CloudLadder/Src/` | HAL 主程序、时钟、外设/MSP 和中断初始化 |
-| `Firmware/CloudLadder/Archive/Bluetooth/` | 已封存的 HC-05 蓝牙驱动源码；当前有线遥控分支不编译该目录 |
+| `Firmware/CloudLadder/Archive/Bluetooth/` | 已彻底弃用的 HC-05 历史驱动，仅供追溯，不属于当前方案 |
 | `Firmware/CloudLadder/Inc/serial_control.h` | 电脑 USART2 线控协议处理接口 |
 | `Firmware/CloudLadder/Src/serial_control.c` | 线控模式切换、三轴速度帧解析、超时归零及应答 |
 | `Firmware/CloudLadder/Inc/stepper_control.h` | 三步进轴控制接口 |
@@ -24,6 +24,5 @@
 | `https://github.com/LMN-SCUT/2026_TUOZHU` | GitHub 项目仓库（本地 remote：`origin`，默认分支：`main`） |
 | `原始硬件资料/开发板资料/04_开发板硬件原理图.pdf` | OpenCTR H60 原理图，核对板载硬件连接 |
 | `原始硬件资料/开发板资料/05_开发板补充资料.pdf` | OpenCTR H60 开发手册，核对资源、EXP 引脚与电气信息 |
-| `原始硬件资料/HC-05/HC-05_Datasheet.pdf` | HC-05 串口蓝牙模块资料与 I/O 电气范围 |
 | `拓竹杯初赛开题(1).pptx` | 赛事及开题需求来源 |
 | `模型文件/` | CAD/网格模型、切片文件和打印材料 |

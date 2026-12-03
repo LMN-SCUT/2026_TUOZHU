@@ -204,6 +204,34 @@ def send_line(port: serial.Serial, line: str) -> None:
     port.write((line + "\n").encode("ascii"))
 
 
+def send_and_wait(
+    port: serial.Serial,
+    rx_queue: queue.Queue[str],
+    command: str,
+    expected_response: str,
+    timeout_s: float = 1.0,
+) -> bool:
+    send_line(port, command)
+    deadline = time.monotonic() + timeout_s
+    last_not_remote_reported = False
+    while time.monotonic() < deadline:
+        try:
+            line = rx_queue.get(timeout=min(0.05, max(0.0, deadline - time.monotonic())))
+        except queue.Empty:
+            continue
+        if line == expected_response:
+            return True
+        if line.startswith("SERIAL_ERROR,"):
+            raise serial.SerialException(line.removeprefix("SERIAL_ERROR,"))
+        if line.startswith("NACK,") and line.endswith(",NOT_REMOTE"):
+            if not last_not_remote_reported:
+                print("MCU was IDLE; waiting for mode acknowledgement before sending control frames.")
+                last_not_remote_reported = True
+            continue
+        print(f"MCU: {line}")
+    return False
+
+
 def send_control(
     port: serial.Serial,
     sequence: int,
@@ -241,7 +269,6 @@ def run() -> int:
     current_speeds = (0, 0, 0)
     require_release = True
     space_stop_latched = False
-    was_focused = False
 
     print(f"Opening {args.port} at {BAUD_RATE} 8N1...")
     print("Hold ↑/↓: 仰角 | W/S: 伸缩 | D/A: 收线 | Space: stop all")
@@ -263,9 +290,10 @@ def run() -> int:
             reader.start()
 
             try:
-                send_line(port, "MODE,IDLE")
-                time.sleep(0.05)
-                send_line(port, "MODE,REMOTE")
+                if not send_and_wait(port, rx_queue, "MODE,IDLE", "ACK,MODE,IDLE"):
+                    raise serial.SerialException("No ACK received for initial MODE,IDLE.")
+                if not send_and_wait(port, rx_queue, "MODE,REMOTE", "ACK,MODE,REMOTE"):
+                    raise serial.SerialException("No ACK received for initial MODE,REMOTE.")
 
                 next_control_at = time.monotonic()
                 while not stop_event.is_set():
@@ -292,38 +320,30 @@ def run() -> int:
                         require_release = True
                         current_speeds = (0, 0, 0)
                         sequence = send_control(port, sequence, current_speeds)
-                        time.sleep(0.02)
-                        send_line(port, "MODE,IDLE")
-                        time.sleep(0.05)
+                        if not send_and_wait(
+                            port, rx_queue, "MODE,IDLE", "ACK,MODE,IDLE"
+                        ):
+                            raise serial.SerialException("No ACK received while pausing for target entry.")
                         print("Enter the new display target. Motors are stopped while setting it.")
                         height_mm = parse_target_value("Target height H (0-1600 mm): ", 0, 1600)
                         span_mm = parse_target_value("Target span D (400-1400 mm): ", 400, 1400)
-                        send_line(port, f"TARGET,{height_mm},{span_mm}")
                         expected_target_ack = f"ACK,TARGET,{height_mm},{span_mm}"
-                        target_acknowledged = False
-                        target_ack_deadline = time.monotonic() + 1.0
-                        while time.monotonic() < target_ack_deadline:
-                            try:
-                                line = rx_queue.get(timeout=0.05)
-                            except queue.Empty:
-                                continue
-                            print(f"MCU: {line}")
-                            if line == expected_target_ack:
-                                target_acknowledged = True
-                                break
-                        send_line(port, "MODE,REMOTE")
+                        target_acknowledged = send_and_wait(
+                            port, rx_queue,
+                            f"TARGET,{height_mm},{span_mm}",
+                            expected_target_ack,
+                        )
+                        if not target_acknowledged:
+                            print("Target was not acknowledged; the previous target may remain.")
+                        if not send_and_wait(
+                            port, rx_queue, "MODE,REMOTE", "ACK,MODE,REMOTE"
+                        ):
+                            raise serial.SerialException("No ACK received while resuming REMOTE mode.")
                         next_control_at = time.monotonic()
                         if target_acknowledged:
                             print(f"Target set to H={height_mm} mm, D={span_mm} mm; remote mode resumed.")
-                        else:
-                            print("Target was not acknowledged; previous display target may remain. Remote mode resumed.")
                         time.sleep(0.15)
                         continue
-
-                    if focused != was_focused:
-                        print("Terminal focused; controls enabled." if focused
-                              else "Terminal lost focus; motion command set to zero.")
-                        was_focused = focused
 
                     if new_speeds != current_speeds:
                         print("Jog steps/s: elevation={}, extension={}, reel={}".format(*new_speeds))
@@ -340,11 +360,25 @@ def run() -> int:
                         except queue.Empty:
                             break
                         if not (line.startswith("ACK,") and line.endswith(",REMOTE")):
-                            print(f"MCU: {line}")
+                            if not (line.startswith("NACK,") and line.endswith(",NOT_REMOTE")):
+                                print(f"MCU: {line}")
+                        if line.startswith("NACK,") and line.endswith(",NOT_REMOTE"):
+                            current_speeds = (0, 0, 0)
+                            require_release = True
+                            print("MCU is IDLE; synchronizing REMOTE mode before resuming.")
+                            if not send_and_wait(
+                                port, rx_queue, "MODE,REMOTE", "ACK,MODE,REMOTE"
+                            ):
+                                raise serial.SerialException("MCU did not acknowledge REMOTE mode recovery.")
+                            next_control_at = time.monotonic()
+                            break
                         if line == "STATE,IDLE,TIMEOUT":
                             current_speeds = (0, 0, 0)
                             require_release = True
-                            send_line(port, "MODE,REMOTE")
+                            if not send_and_wait(
+                                port, rx_queue, "MODE,REMOTE", "ACK,MODE,REMOTE"
+                            ):
+                                raise serial.SerialException("MCU timeout recovery failed to enter REMOTE.")
 
                     time.sleep(POLL_PERIOD_S)
             finally:

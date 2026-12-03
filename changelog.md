@@ -102,3 +102,7 @@
 - Changed: 新增 `tools/pc_controller/controller.py` 和依赖清单；增加 `TARGET` H/D 保存命令及 OLED 读取接口；更新通信协议、README、位置索引和需求状态。
 - Decision: 方向键/WASD 按住点动，100 ms 发送三轴心跳；松键清零，空格锁止，Esc 回 `IDLE`。F2 可重复修改 H/D，输入期间先停机并切 `IDLE`，完成后恢复 `REMOTE`。目标位置只供显示，不控制运动。
 - Verification: Python 语法、键位映射、停机锁存、CTRL/TARGET 帧和参数范围静态检查通过；未连接开发板或验证电机/OLED。
+
+## 2026-12-03 / 修正键盘遥控模式同步
+- Changed: 遥控器在启动、F2 目标设置和超时恢复时等待 STM32 模式 ACK 后才发送控制帧；失焦提示移除，失焦仍发送零速。
+- Verification: Python 语法和模式 ACK/滞留 `NOT_REMOTE` 队列静态测试通过；未重新连接开发板验证。

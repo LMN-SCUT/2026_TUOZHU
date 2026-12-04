@@ -7,3 +7,7 @@ Firmware/CloudLadder/MDK-ARM/*.lst
 
 # STM32CubeMX transient generation files
 Firmware/CloudLadder/MXTmpFiles/
+
+# Python bytecode/cache files
+__pycache__/
+*.py[cod]

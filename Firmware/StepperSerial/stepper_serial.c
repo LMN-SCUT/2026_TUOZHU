@@ -1,0 +1,702 @@
+/*
+ * stepper_serial.c — 三轴步进串口控制（HAL 版）
+ *
+ * 移植自已实机验证的 StdPeriph 版本 stepper_ctrl.c：
+ *   - TIM6 10 kHz 中断，整数累加器发脉冲（无浮点）
+ *   - 1500 步/秒² 速度斜坡
+ *   - 单轴互锁（命令层拒绝 + 中断层二次拦截）
+ *   - 点动自检（TEST），点动期间遥控超时不会打断
+ *   - 500 ms 遥控看门狗
+ */
+#include "stepper_serial.h"
+
+#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+
+/* TIM6：HSI 16 MHz / (15+1) = 1 MHz 计数，Period 99 -> 10 kHz */
+#define STEP_TIMER_TICK_HZ  10000
+#define STEP_PULSE_TICKS    1U
+
+#define HEARTBEAT_ENABLE    1
+
+typedef struct
+{
+  GPIO_TypeDef *step_port;
+  uint16_t step_pin;
+  GPIO_TypeDef *dir_port;
+  uint16_t dir_pin;
+  int16_t  cmd_vel;
+  int16_t  cur_vel;
+  int32_t  vfrac;
+  int32_t  frac;
+  volatile int32_t pos;
+  volatile int32_t jog_left;
+  uint8_t  pulse_ticks_remaining;
+} StepperAxis_t;
+
+extern UART_HandleTypeDef huart2;
+
+TIM_HandleTypeDef htim6;
+
+static StepperAxis_t axes[STEPPER_AXIS_COUNT] = {
+    {GPIOC, STEP_ELEVATION_Pin, GPIOC, DIR_ELEVATION_Pin, 0, 0, 0, 0, 0, 0, 0U},
+    {GPIOC, STEP_EXTENSION_Pin, GPIOC, DIR_EXTENSION_Pin, 0, 0, 0, 0, 0, 0, 0U},
+    {GPIOA, STEP_REEL_Pin, GPIOA, DIR_REEL_Pin, 0, 0, 0, 0, 0, 0, 0U}};
+
+static volatile StepperMode_t stepper_mode = STEPPER_MODE_IDLE;
+static volatile uint32_t last_ctrl_ms;
+static volatile uint16_t last_seq;
+static volatile bool seq_valid;
+static char last_reply[32];
+
+static char line_buf[STEPPER_LINE_MAX];
+static uint8_t line_len;
+
+static int32_t target_h_mm;
+static int32_t target_d_mm;
+
+/* ------------------------------------------------------------------ */
+/* UART 发送                                                          */
+/* ------------------------------------------------------------------ */
+static void SendText(const char *text)
+{
+  uint16_t len = (uint16_t)strlen(text);
+  if (len > 0U)
+  {
+    (void)HAL_UART_Transmit(&huart2, (uint8_t *)text, len, 50U);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 初始化                                                             */
+/* ------------------------------------------------------------------ */
+static void StepPinsInit(void)
+{
+  GPIO_InitTypeDef gpio = {0};
+
+  __HAL_RCC_GPIOC_CLK_ENABLE();
+  __HAL_RCC_GPIOA_CLK_ENABLE();
+
+  gpio.Mode = GPIO_MODE_OUTPUT_PP;
+  gpio.Pull = GPIO_NOPULL;
+  gpio.Speed = GPIO_SPEED_FREQ_HIGH;
+
+  gpio.Pin = STEP_ELEVATION_Pin | DIR_ELEVATION_Pin |
+             STEP_EXTENSION_Pin | DIR_EXTENSION_Pin;
+  HAL_GPIO_Init(GPIOC, &gpio);
+
+  gpio.Pin = STEP_REEL_Pin | DIR_REEL_Pin;
+  HAL_GPIO_Init(GPIOA, &gpio);
+
+  HAL_GPIO_WritePin(GPIOC, STEP_ELEVATION_Pin | STEP_EXTENSION_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOA, STEP_REEL_Pin, GPIO_PIN_RESET);
+}
+
+void StepperSerial_Init(void)
+{
+  uint8_t i;
+
+  for (i = 0U; i < STEPPER_AXIS_COUNT; i++)
+  {
+    axes[i].cmd_vel = 0;
+    axes[i].cur_vel = 0;
+    axes[i].vfrac = 0;
+    axes[i].frac = 0;
+    axes[i].pos = 0;
+    axes[i].jog_left = 0;
+    axes[i].pulse_ticks_remaining = 0U;
+  }
+
+  StepPinsInit();
+
+  __HAL_RCC_TIM6_CLK_ENABLE();
+  htim6.Instance = TIM6;
+  htim6.Init.Prescaler = 15U;
+  htim6.Init.CounterMode = TIM_COUNTERMODE_UP;
+  htim6.Init.Period = 99U;
+  htim6.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+  htim6.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
+  if (HAL_TIM_Base_Init(&htim6) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  HAL_NVIC_SetPriority(TIM6_DAC_IRQn, 6U, 0U);
+  HAL_NVIC_EnableIRQ(TIM6_DAC_IRQn);
+  if (HAL_TIM_Base_Start_IT(&htim6) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  line_len = 0U;
+  stepper_mode = STEPPER_MODE_IDLE;
+  last_ctrl_ms = HAL_GetTick();
+  last_seq = 0U;
+  seq_valid = false;
+  last_reply[0] = '\0';
+  target_h_mm = 0;
+  target_d_mm = 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* 运动控制                                                           */
+/* ------------------------------------------------------------------ */
+static int16_t ClampRate(int16_t rate)
+{
+  if (rate > STEPPER_RATE_SAFE_MAX)
+  {
+    return (int16_t)STEPPER_RATE_SAFE_MAX;
+  }
+  if (rate < -STEPPER_RATE_SAFE_MAX)
+  {
+    return (int16_t)-STEPPER_RATE_SAFE_MAX;
+  }
+  return rate;
+}
+
+bool StepperSerial_SetSpeeds(int16_t elevation_steps_s,
+                             int16_t extension_steps_s,
+                             int16_t reel_steps_s)
+{
+  int16_t speeds[STEPPER_AXIS_COUNT];
+  uint8_t nonzero = 0U;
+  uint8_t i;
+
+  speeds[0] = ClampRate(elevation_steps_s);
+  speeds[1] = ClampRate(extension_steps_s);
+  speeds[2] = ClampRate(reel_steps_s);
+
+  for (i = 0U; i < STEPPER_AXIS_COUNT; i++)
+  {
+    if (speeds[i] != 0)
+    {
+      nonzero++;
+    }
+  }
+
+  /* 安全：同一时刻只允许一个轴动作 */
+  if (nonzero > 1U)
+  {
+    StepperSerial_Stop();
+    return false;
+  }
+
+  for (i = 0U; i < STEPPER_AXIS_COUNT; i++)
+  {
+    axes[i].cmd_vel = speeds[i];
+    if (speeds[i] != 0)
+    {
+      axes[i].jog_left = 0; /* 速度控制接管，取消未完成的点动 */
+    }
+  }
+  return true;
+}
+
+void StepperSerial_Stop(void)
+{
+  uint8_t i;
+
+  for (i = 0U; i < STEPPER_AXIS_COUNT; i++)
+  {
+    axes[i].cmd_vel = 0;
+    axes[i].jog_left = 0;
+  }
+}
+
+bool StepperSerial_Jog(uint8_t axis, int32_t steps)
+{
+  StepperAxis_t *target;
+
+  if (axis < 1U || axis > STEPPER_AXIS_COUNT || steps == 0)
+  {
+    return false;
+  }
+
+  StepperSerial_Stop();
+
+  target = &axes[axis - 1U];
+  target->jog_left = steps;
+  target->cmd_vel = (steps > 0) ? (int16_t)STEPPER_JOG_RATE : (int16_t)-STEPPER_JOG_RATE;
+  return true;
+}
+
+StepperMode_t StepperSerial_GetMode(void)
+{
+  return stepper_mode;
+}
+
+int32_t StepperSerial_GetPosition(uint8_t axis)
+{
+  if (axis < 1U || axis > STEPPER_AXIS_COUNT)
+  {
+    return 0;
+  }
+  return axes[axis - 1U].pos;
+}
+
+bool StepperSerial_IsJogging(void)
+{
+  uint8_t i;
+
+  for (i = 0U; i < STEPPER_AXIS_COUNT; i++)
+  {
+    if (axes[i].jog_left != 0)
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+/* ------------------------------------------------------------------ */
+/* 10 kHz 中断                                                        */
+/* ------------------------------------------------------------------ */
+void StepperSerial_Tick10kHz(void)
+{
+  uint8_t i;
+
+  /* 中断层二次拦截：多轴同时非零就全停 */
+  {
+    uint8_t nonzero = 0U;
+    for (i = 0U; i < STEPPER_AXIS_COUNT; i++)
+    {
+      if (axes[i].cmd_vel != 0)
+      {
+        nonzero++;
+      }
+    }
+    if (nonzero > 1U)
+    {
+      for (i = 0U; i < STEPPER_AXIS_COUNT; i++)
+      {
+        axes[i].cmd_vel = 0;
+        axes[i].jog_left = 0;
+      }
+    }
+  }
+
+  for (i = 0U; i < STEPPER_AXIS_COUNT; i++)
+  {
+    StepperAxis_t *axis = &axes[i];
+    int32_t speed;
+    int32_t magnitude;
+
+    /* 结束上一步的脉冲 */
+    if (axis->pulse_ticks_remaining > 0U)
+    {
+      axis->pulse_ticks_remaining--;
+      if (axis->pulse_ticks_remaining == 0U)
+      {
+        HAL_GPIO_WritePin(axis->step_port, axis->step_pin, GPIO_PIN_RESET);
+      }
+    }
+
+    /* 速度斜坡 */
+    if (axis->cur_vel != axis->cmd_vel)
+    {
+      axis->vfrac += STEPPER_ACCEL;
+      if (axis->vfrac >= STEP_TIMER_TICK_HZ)
+      {
+        axis->vfrac -= STEP_TIMER_TICK_HZ;
+        if (axis->cur_vel < axis->cmd_vel)
+        {
+          axis->cur_vel++;
+        }
+        else
+        {
+          axis->cur_vel--;
+        }
+      }
+    }
+    else
+    {
+      axis->vfrac = 0;
+    }
+
+    speed = axis->cur_vel;
+    if (speed == 0)
+    {
+      axis->frac = 0;
+      continue;
+    }
+
+    HAL_GPIO_WritePin(axis->dir_port, axis->dir_pin,
+                      (speed > 0) ? GPIO_PIN_SET : GPIO_PIN_RESET);
+
+    magnitude = (speed > 0) ? speed : -speed;
+    axis->frac += magnitude;
+
+    if (axis->frac >= STEP_TIMER_TICK_HZ)
+    {
+      axis->frac -= STEP_TIMER_TICK_HZ;
+
+      axis->pos += (speed > 0) ? 1 : -1;
+
+      HAL_GPIO_WritePin(axis->step_port, axis->step_pin, GPIO_PIN_SET);
+      axis->pulse_ticks_remaining = STEP_PULSE_TICKS;
+
+      if (axis->jog_left != 0)
+      {
+        if (axis->jog_left > 0)
+        {
+          axis->jog_left--;
+        }
+        else
+        {
+          axis->jog_left++;
+        }
+
+        if (axis->jog_left == 0)
+        {
+          axis->cmd_vel = 0;
+        }
+      }
+    }
+  }
+}
+
+/* 让 TIM6 中断回到本模块 */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+  if (htim->Instance == TIM6)
+  {
+    StepperSerial_Tick10kHz();
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 命令解析                                                           */
+/* ------------------------------------------------------------------ */
+static uint8_t Split(char *s, char **fields, uint8_t max_fields)
+{
+  uint8_t n = 0U;
+  char *p = s;
+
+  if (*p == '\0')
+  {
+    return 0U;
+  }
+
+  fields[n++] = p;
+  while (*p != '\0' && n < max_fields)
+  {
+    if (*p == ',')
+    {
+      *p = '\0';
+      fields[n++] = p + 1;
+    }
+    p++;
+  }
+  return n;
+}
+
+static bool ParseLong(const char *s, long *out)
+{
+  char *end = NULL;
+  long v;
+
+  if (s == NULL || *s == '\0')
+  {
+    return false;
+  }
+
+  v = strtol(s, &end, 10);
+  if (end == s || *end != '\0')
+  {
+    return false;
+  }
+
+  *out = v;
+  return true;
+}
+
+static void SetMode(StepperMode_t mode)
+{
+  stepper_mode = mode;
+  StepperSerial_Stop();
+}
+
+static void HandleMode(char **f, uint8_t n)
+{
+  if (n != 2U)
+  {
+    SendText("NACK,MODE,BAD_FORMAT\r\n");
+    return;
+  }
+
+  if (strcmp(f[1], "IDLE") == 0)
+  {
+    SetMode(STEPPER_MODE_IDLE);
+    SendText("ACK,MODE,IDLE\r\n");
+  }
+  else if (strcmp(f[1], "REMOTE") == 0)
+  {
+    SetMode(STEPPER_MODE_REMOTE);
+    last_ctrl_ms = HAL_GetTick();
+    SendText("ACK,MODE,REMOTE\r\n");
+  }
+  else if (strcmp(f[1], "VISION") == 0)
+  {
+    SetMode(STEPPER_MODE_VISION);
+    SendText("ACK,MODE,VISION\r\n");
+  }
+  else
+  {
+    SendText("NACK,MODE,UNKNOWN_MODE\r\n");
+  }
+}
+
+static void HandleCtrl(char **f, uint8_t n)
+{
+  long seq;
+  long v1, v2, v3;
+  char reply[32];
+
+  if (n != 5U)
+  {
+    SendText("NACK,CTRL,BAD_FORMAT\r\n");
+    return;
+  }
+  if (!ParseLong(f[1], &seq))
+  {
+    SendText("NACK,CTRL,BAD_FORMAT\r\n");
+    return;
+  }
+
+  /* 序号去重：重复帧不重复执行，把上次的响应再发一遍 */
+  if (seq_valid && (uint16_t)seq == last_seq && last_reply[0] != '\0')
+  {
+    SendText(last_reply);
+    return;
+  }
+
+  if (stepper_mode != STEPPER_MODE_REMOTE)
+  {
+    (void)snprintf(reply, sizeof(reply), "NACK,%ld,NOT_REMOTE\r\n", seq);
+    SendText(reply);
+    return;
+  }
+
+  if (!ParseLong(f[2], &v1) || !ParseLong(f[3], &v2) || !ParseLong(f[4], &v3))
+  {
+    (void)snprintf(reply, sizeof(reply), "NACK,%ld,BAD_FORMAT\r\n", seq);
+    SendText(reply);
+    return;
+  }
+
+  if (v1 > 1000 || v1 < -1000 || v2 > 1000 || v2 < -1000 || v3 > 1000 || v3 < -1000)
+  {
+    (void)snprintf(reply, sizeof(reply), "NACK,%ld,RANGE\r\n", seq);
+    SendText(reply);
+    return;
+  }
+
+  if (!StepperSerial_SetSpeeds((int16_t)v1, (int16_t)v2, (int16_t)v3))
+  {
+    (void)snprintf(reply, sizeof(reply), "NACK,%ld,MULTI_AXIS\r\n", seq);
+    SendText(reply);
+    last_ctrl_ms = HAL_GetTick();
+    return;
+  }
+
+  last_ctrl_ms = HAL_GetTick();
+  last_seq = (uint16_t)seq;
+  seq_valid = true;
+
+  (void)snprintf(reply, sizeof(reply), "ACK,%ld,REMOTE\r\n", seq);
+  (void)snprintf(last_reply, sizeof(last_reply), "%s", reply);
+  SendText(reply);
+}
+
+static void HandleTest(char **f, uint8_t n)
+{
+  long seq, axis, steps;
+  char reply[32];
+
+  if (n != 4U ||
+      !ParseLong(f[1], &seq) ||
+      !ParseLong(f[2], &axis) ||
+      !ParseLong(f[3], &steps))
+  {
+    SendText("NACK,0,BAD_FORMAT\r\n");
+    return;
+  }
+
+  if (axis < 1 || axis > 3 || steps == 0 || steps > 200000L)
+  {
+    (void)snprintf(reply, sizeof(reply), "NACK,%ld,RANGE\r\n", seq);
+    SendText(reply);
+    return;
+  }
+
+  (void)StepperSerial_Jog((uint8_t)axis, (int32_t)steps);
+
+  (void)snprintf(reply, sizeof(reply), "ACK,%ld,JOG\r\n", seq);
+  SendText(reply);
+}
+
+static void HandleStop(char **f, uint8_t n)
+{
+  long seq = 0;
+  char reply[32];
+
+  if (n >= 2U)
+  {
+    (void)ParseLong(f[1], &seq);
+  }
+
+  StepperSerial_Stop();
+  stepper_mode = STEPPER_MODE_IDLE;
+
+  (void)snprintf(reply, sizeof(reply), "ACK,%ld,STOPPED\r\n", seq);
+  SendText(reply);
+}
+
+static void HandleStat(char **f, uint8_t n)
+{
+  long seq = 0;
+  char reply[48];
+
+  if (n >= 2U)
+  {
+    (void)ParseLong(f[1], &seq);
+  }
+
+  (void)snprintf(reply, sizeof(reply), "POS,%ld,%ld,%ld,%ld\r\n",
+                 seq,
+                 (long)axes[0].pos,
+                 (long)axes[1].pos,
+                 (long)axes[2].pos);
+  SendText(reply);
+}
+
+static void HandleTarget(char **f, uint8_t n)
+{
+  long h, d;
+  char reply[48];
+
+  if (n != 3U || !ParseLong(f[1], &h) || !ParseLong(f[2], &d))
+  {
+    SendText("NACK,TARGET,BAD_FORMAT\r\n");
+    return;
+  }
+
+  if (h < 0 || h > 1600 || d < 400 || d > 1400)
+  {
+    SendText("NACK,TARGET,RANGE\r\n");
+    return;
+  }
+
+  target_h_mm = h;
+  target_d_mm = d;
+
+  (void)snprintf(reply, sizeof(reply), "ACK,TARGET,%ld,%ld\r\n", h, d);
+  SendText(reply);
+}
+
+static void DispatchLine(char *line)
+{
+  char *fields[6];
+  uint8_t n = Split(line, fields, (uint8_t)(sizeof(fields) / sizeof(fields[0])));
+
+  if (n == 0U)
+  {
+    SendText("NACK,FRAME,BAD_FORMAT\r\n");
+    return;
+  }
+
+  if (strcmp(fields[0], "MODE") == 0)
+  {
+    HandleMode(fields, n);
+  }
+  else if (strcmp(fields[0], "CTRL") == 0)
+  {
+    HandleCtrl(fields, n);
+  }
+  else if (strcmp(fields[0], "TEST") == 0)
+  {
+    HandleTest(fields, n);
+  }
+  else if (strcmp(fields[0], "STOP") == 0)
+  {
+    HandleStop(fields, n);
+  }
+  else if (strcmp(fields[0], "STAT") == 0)
+  {
+    HandleStat(fields, n);
+  }
+  else if (strcmp(fields[0], "TARGET") == 0)
+  {
+    HandleTarget(fields, n);
+  }
+  else
+  {
+    SendText("NACK,FRAME,UNKNOWN_CMD\r\n");
+  }
+}
+
+void StepperSerial_FeedByte(uint8_t byte)
+{
+  if (byte == '\r')
+  {
+    return;
+  }
+
+  if (byte == '\n')
+  {
+    if (line_len > 0U)
+    {
+      line_buf[line_len] = '\0';
+      DispatchLine(line_buf);
+    }
+    line_len = 0U;
+    return;
+  }
+
+  if (line_len < (STEPPER_LINE_MAX - 1U))
+  {
+    line_buf[line_len++] = (char)byte;
+  }
+  else
+  {
+    /* 超长帧丢弃 */
+    line_len = 0U;
+    SendText("NACK,FRAME,TOO_LONG\r\n");
+  }
+}
+
+void StepperSerial_Process(void)
+{
+  uint32_t now = HAL_GetTick();
+  static uint32_t last_hb_ms;
+
+  /* 遥控看门狗：点动进行中不打断 */
+  if (stepper_mode == STEPPER_MODE_REMOTE &&
+      (now - last_ctrl_ms) > STEPPER_TIMEOUT_MS)
+  {
+    if (StepperSerial_IsJogging())
+    {
+      last_ctrl_ms = now;   /* 点动自带步数，给它续命 */
+    }
+    else
+    {
+      StepperSerial_Stop();
+      stepper_mode = STEPPER_MODE_IDLE;
+      SendText("STATE,IDLE,TIMEOUT\r\n");
+    }
+  }
+
+#if HEARTBEAT_ENABLE
+  if ((now - last_hb_ms) >= 1000U)
+  {
+    char hb[80];
+    last_hb_ms = now;
+    (void)snprintf(hb, sizeof(hb), "HB,%d,%d,%d,%ld,%ld,%ld,m%d,T%ld,%ld\r\n",
+                   (int)axes[0].cur_vel, (int)axes[1].cur_vel, (int)axes[2].cur_vel,
+                   (long)axes[0].pos, (long)axes[1].pos, (long)axes[2].pos,
+                   (int)stepper_mode, (long)target_h_mm, (long)target_d_mm);
+    SendText(hb);
+  }
+#endif
+}

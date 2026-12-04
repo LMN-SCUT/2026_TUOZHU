@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-04 / 三轴步进 HAL 版参考实现
+- Changed: 新增 `Firmware/StepperSerial/stepper_serial.c` 和 `stepper_serial.h`，把已在 StdPeriph 实机验证通过的步进固件移植为 HAL 版。功能与 `PROTOCOL.md` 一致：`MODE`/`CTRL`/`TEST`/`STOP`/`STAT`/`TARGET`、单轴互锁、500 ms 遥控看门狗、1500 步/秒² 速度斜坡、300 步/秒执行削顶、心跳上报。
+- Decision: 作为独立模块放在 `Firmware/StepperSerial/`，不改动 `CloudLadder` 工程现有 `stepper_control.c` / `serial_control.c`，避免影响队友主线开发；需要时整段替换即可。
+- Verification: 逻辑与已实机验证的 StdPeriph 版本逐行对应（三轴点动、速度控制、单轴互锁、看门狗、点动不被打断均已实测）。已用工程同款 ARMCC 5（Cortex-M4、USE_HAL_DRIVER/STM32F407xx、工程 IncludePath）单独编译通过，0 error 0 warning；`--strict` 下本文件仍为 0 warning（仅 CMSIS 头文件内联汇编告警）。尚未加入 Keil 工程整链编译，也未做硬件联调。
+- Status/follow-up: 若要并入主线，需在 `CloudLadder.uvprojx` 添加源文件，并删掉原 `stepper_control.c`/`serial_control.c` 中的重复 `HAL_TIM_PeriodElapsedCallback`。
+
+## 2026-12-04 / 协议对齐团队：轴序修正 + TARGET 命令
+- Changed: `Firmware/StepperSerial/PROTOCOL.md` 中 `CTRL` 的轴序改为与 `communication_protocols.md` 一致（v1=仰角 PC4/PC5，v2=伸缩 PC2/PC3，v3=收线 PA2/PA3）；新增 `TARGET,<H_mm>,<D_mm>` 命令说明。固件同步对调了轴 1/轴 2 的引脚定义并实现 `TARGET`。
+- Decision: 以团队已有协议为准，避免上位机程序改动；`TARGET` 仅更新 OLED 显示目标，不参与电机控制。
+- Verification: 固件编译通过（0 error 0 warning）；尚未接电机实测，轴序一致性待台架确认。
+- Status/follow-up: 待接入 TB6600 与电机后验证三轴实际对应关系。
+
+## 2026-12-03 / 三轴步进串口协议
+- Changed: 新增 `Firmware/StepperSerial/PROTOCOL.md`，完整定义三轴步进的串口协议；`location.md` 登记该文件。
+- Decision: 协议在团队原 `MODE`/`CTRL` 基础上只做增补（`TEST`/`STOP`/`STAT`/心跳），保持向后兼容，原有上位机程序无需改动。实际执行速度上限设为 300 步/秒，并加入单轴互锁、500ms 看门狗、速度削顶三重保护。
+- Verification: 已在 StdPeriph 实机上验证 `MODE`/`CTRL`/`TEST`/`STAT` 的收发与错误码；单轴互锁与看门狗已实测触发。步进电机与 TB6600 尚未接入，脉冲输出未验证。
+- Status/follow-up: 待接入驱动器后标定细分、方向、速度上限与软限位；通信口 USART2(PD5/PD6) 尚未启用。
+
 ## 2026-11-30 / 项目启动与赛题需求基线
 - Changed: 新建 `README.md`、`requirements_status.md`、`hardware_interfaces.md`、`communication_protocols.md`、`location.md`，记录项目目的、PPT 中的尺寸/质量/动作/评分约束、实施节点和文件索引。
 - Decision: 以开题 PPT 为需求来源；当前目录无固件源码、无 Git 仓库、无板卡和外设选型，因此本次先建立可复用的项目基线，不虚构引脚、协议或控制参数。
@@ -51,11 +69,93 @@
 - Changed: 更新 `communication_protocols.md`，定义 `FIXED`、`MANUAL`、`RETRACT`、`VISION` 四类手机模式命令及 LF 文本帧、ACK/NACK/STATE 响应草案；登记 K230 IO32/IO33 与主控 UART2 交叉接线。更新 `hardware_interfaces.md`、`requirements_status.md`、`README.md`、`location.md`；CubeMX 工程启用 USART2 异步 UART，PA2=TX、PA3=RX。
 - Decision: 手机命令只选择四种高层模式，不直接发送电机动作；手动 D/H 单位为 mm，按赛题和实测行程限幅。UART2 占用原 TB6600 EN 候选脚，TB6600 ENA 不接 MCU，安全切断依赖独立硬件急停/断电回路。K230 应用数据协议留待视觉输出约定后定义。
 - Verification: 由 CubeMX 生成 USART2 HAL 初始化，核对 PA2/PA3 复用及 115200、8N1；Keil MDK 构建通过（0 errors、0 warnings），协议命令和赛题目标范围静态检查通过。未做手机 APP、K230 或实物 UART 联调。
-- Status/follow-up: 确认 APP 是否支持 LF 文本帧；确定固定模式 D/H 常量；确认 K230 实际板卡 IO32/IO33 电气与复用；定义视觉目标/就绪/失联帧并核验 TB6600 硬件急停链路。
-- Verification: Keil MDK 构建通过，0 errors、0 warnings；协议解析静态审查覆盖 CRLF/LF、字段数、序号、手动范围、重复序号和缓冲溢出。未与手机 SPP 或实物 HC-05 联调。
+- Status/follow-up: 之后由本分支改用电脑 USB 串口三轴遥控；本分支方案如下。
+
+## 2026-12-02 / 电脑串口三轴手动遥控分支
+- Changed: 从 `main` 新建 `feature/wired-manual-serial-control`。将 HC-05 源码移入 `Firmware/CloudLadder/Archive/Bluetooth/`；电脑串口改走板载 CH9102/USART2 PD5-PD6；PA2/PA3 分配第三步进轴收线。新增 `serial_control.c`、`stepper_control.c` 和 MODE/CTRL 三模式、三步频协议。
+- Decision: 三个步频单位 steps/s，初始限幅 ±1000；遥控数据 500 ms 超时后归零并回待机。正负方向需实物低速校准；VISION 暂不驱动。TB6600 光耦输入需 8–15 mA 驱动级，ENA 悬空时保持锁定；急停须硬件断电。
+- Verification: Keil uVision 全量重建通过，0 errors、0 warnings；静态检查确认电脑串口和三轴引脚映射。尚未进行实机串口或步进电机测试。
+- Verification: Keil uVision 全量构建通过，0 errors、0 warnings；静态核对 USART2/PD5-PD6 和三轴 STEP/DIR 映射；已依据 TB6600 手册登记光耦输入电流要求。尚未实机串口/电机测试。
+- Status/follow-up: `feature/wired-manual-serial-control` 已推送至 `origin`。接线/电机点动前完成三路缓冲驱动级、方向/步频校准、限位与急停回路。
 
 ## 2026-12-02 / 实现 HC-05 手机 SPP 测试驱动
 - Changed: 新建 `Firmware/CloudLadder/Inc/bluetooth.h` 和 `Firmware/CloudLadder/Src/bluetooth.c`；加入 UART4 中断接收、LF/CRLF 帧解析、命令白名单、序号范围/目标校验、重复序号应答缓存、ACK/NACK 回传和板载 LED 模式指示。将 UART4 IRQ 配置写入 CubeMX NVIC 配置；更新通信、硬件、需求、README 和位置索引。
 - Decision: 测试阶段只验证手机命令收发，不调用 TB6600/MG996 驱动；FIXED/MANUAL/RETRACT 以不同 LED 组合指示，VISION 闪烁后返回 NOT_READY。手机端先用 Android SPP 串口终端，自有 Android App 暂不在本仓库范围。
 - Verification: Keil uVision 5.14 全量重建通过，0 errors、0 warnings，HEX 已生成；核对 UART4 115200/8N1、中断重接收、帧长度、CRLF、参数范围、重复序号和错误回包。未在 HC-05/OpenCTR 实物上联调。
 - Status/follow-up: 用支持 LF/CRLF 行尾的 Android SPP 终端按协议示例验证 ACK/NACK 与 LED；确认手机端应用行尾设置和 HC-05 配对；后续再实现实际动作状态机和 K230 视觉帧。
+
+## 2026-12-02 / 线控分支构建验证
+- Verification: Keil uVision 全量重建成功，0 errors、0 warnings，生成 HEX。静态检查确认 UART2 PD5/PD6、三轴 STEP/DIR（PC2/3、PC4/5、PA2/3）、模式及控制帧实现。
+- Status/follow-up: 功能分支已推送至 `origin/feature/wired-manual-serial-control`；实机接线前必须完成 TB6600 8–15 mA 光耦缓冲驱动、方向/步频低速校准和独立急停回路验证。
+
+## 2026-12-03 / 全面弃用蓝牙，统一线控协议
+- Changed: 将活动通信文档统一为电脑 USB 虚拟 COM/USART2 的 MODE/CTRL 三轴协议；从当前硬件状态和需求清单移除 HC-05；在 communication_protocols.md 明确旧手机蓝牙命令不再有效。移除活动固件中未使用的 UART4 初始化/MSP/IRQ，并从 CubeMX .ioc 去掉旧 UART4/PC10-PC11 配置。更新需求 R-10 为电脑 USB 线控已确定。
+- Decision: 蓝牙（含 HC-05/SPP）彻底弃用。K230 UART4/PC10-PC11 仅作为未来接口候选，目前不配置、不视为已接入。归档驱动和历史变更记录保留作追溯。
+- Verification: 静态搜索活动文档/固件配置确认不再将 HC-05/蓝牙描述为当前链路；检查 UART4 已从 .ioc、main.c、MSP 和 IRQ 路径移除，电脑串口协议与 USART2 保留；Keil 工程文件和模型资产的既有未提交改动保留未纳入本次提交。未执行 Keil 构建或实机测试。
+- Status/follow-up: 请以电脑 USB 串口 115200/8N1 发送 MODE/CTRL 帧；K230 UART4 待后续重新配置。
+
+## 2026-12-03 / 舵机 PWM 通道按实测改为 S5（TIM10）
+- Changed: `hardware_interfaces.md` 舵机行由 PC6/TIM8_CH1 改为 S5/PB8/TIM10_CH1，并补充实测过程与供电要求；「关键待确认项」新增第 8 条（TIM8 需示波器复核）和第 9 条（步进定时器与 10 kHz 中断频率的实测依据）。
+- Decision: 采用逐通道扫描的实机结果——TIM8 CH1~CH4 无输出、S5 正常，因此舵机走 S5；PC6 保留为待复核项，未删除，避免掩盖可能的驱动配置问题。步进中断频率锁定 10 kHz，不再上调。
+- Verification: 舵机在 S5 上完成调平闭环，稳态倾角波动约 ±0.5°，寻平后长时间保持不动；S1~S4 在同程序下完全无动作。步进电机与 TB6600 尚未接入，脉冲输出未验证。
+- Status/follow-up: 待用示波器确认 PC6 是否有 50 Hz 脉冲以定性 TIM8 问题；本分支仅改文档，未涉及梯端 IMU（I²C2）与电脑线控（USART2 PD5/PD6）两行的调整，留待原作者处理。
+
+## 2026-12-03 / 集成舵机 S5 接线 PR
+- Changed: 合入 PR #2 的实测硬件记录；将 `CloudLadder.ioc`、`main.c` 与 HAL MSP 舵机映射从 PC6/TIM8_CH1 切至 PB8/TIM10_CH1，并更新 `hardware_interfaces.md`、`location.md`、`requirements_status.md`。
+- Decision: 采用队友 StdPeriph 固件逐通道扫描结果：S5 可驱动舵机并完成调平，S1–S4 在该测试下未输出。主线只配置 50 Hz/1500 µs 中位参数，不调用 PWM Start；舵机控制状态机尚未实现时，上电不得自动驱动机构。步进仍由 TIM6 10 kHz 中断负责。
+- Verification: 静态核对 CubeMX、HAL 初始化、GPIO AF3/PB8 与 TIM10_CH1 映射一致；本机未找到 Keil UV4/ARMCC，未能构建；主线舵机 PWM 和 PB8 电气波形尚未实测。
+- Status/follow-up: PR 变更已并入当前分支。主线接线后需用示波器确认 PB8 的 50 Hz 波形，再接舵机验证；确认独立 5–6 V 供电、共地及上电安全状态。
+## 2026-12-03 / 明确三台步进电机与控制量
+- Changed: 接线表记录仰角（0.7 N·m，PC4/PC5）、收线（0.5 N·m，PA2/PA3）、伸缩（暂定 0.5 N·m，PC2/PC3）；仰角与伸缩丝杆导程为 2 mm。串口控制量改为仰角、伸缩、收线，并同步固件 GPIO 标签与映射。
+- Verification: 静态核对协议字段、GPIO 标签和轴映射；未进行 Keil 构建或实机扭矩/方向验证。
+## 2026-12-03 / 明确电脑 UART2 线控接线
+- Changed: 当前通信文档统一为电脑 USB→板载 CH9102→USART2，并列出 PD5/PD6 交叉收发关系；移除当前文档中的旧手机协议说明。
+- Verification: 静态核对文档、CubeMX 引脚和 USART2 115200 配置一致。
+
+## 2026-12-03 / 板载验证电脑线控协议
+- Changed: 记录 OpenCTR H60 上 `MODE`/`CTRL` 连续收发及约 500 ms 超时退回 `IDLE` 的板测结果。
+- Verification: ACK、CTRL 应答及超时状态均收到；未验证步进电机实际运动。
+
+## 2026-12-03 / Windows 键盘点动与 OLED 目标输入
+- Changed: 新增 `tools/pc_controller/controller.py` 和依赖清单；增加 `TARGET` H/D 保存命令及 OLED 读取接口；更新通信协议、README、位置索引和需求状态。
+- Decision: 方向键/WASD 按住点动，100 ms 发送三轴心跳；松键清零，空格锁止，Esc 回 `IDLE`。F2 可重复修改 H/D，输入期间先停机并切 `IDLE`，完成后恢复 `REMOTE`。目标位置只供显示，不控制运动。
+- Verification: Python 语法、键位映射、停机锁存、CTRL/TARGET 帧和参数范围静态检查通过；未连接开发板或验证电机/OLED。
+
+## 2026-12-03 / 修正键盘遥控模式同步
+- Changed: 遥控器在启动、F2 目标设置和超时恢复时等待 STM32 模式 ACK 后才发送控制帧；失焦提示移除，失焦仍发送零速。
+- Verification: Python 语法和模式 ACK/滞留 `NOT_REMOTE` 队列静态测试通过；未重新连接开发板验证。
+
+## 2026-12-04 / 分配 I²C OLED 引脚
+- Changed: 按 OLED 四针 GND/VCC/SCL/SDA 照片，将 OLED 分配到梯端 MPU6050 所用 I²C2（PB10/PB11）；精简硬件表中的旧 SPI 候选并登记待核电气项。
+- Decision: OLED 与 MPU6050 共用 I²C 总线，不新增 MCU 引脚；模块供电/逻辑电平、地址和上拉待实物核对。
+- Verification: 对照照片接口丝印及 OpenCTR H60 手册的 I²C2 引脚分配完成静态核对；未接线或扫描设备地址。
+
+## 2026-12-04 / 增加上电 I²C 地址扫描
+- Changed: `main.c` 在初始化 I²C2 和 USART2 后扫描 0x08–0x77 的 7 位地址，并将所有应答地址打印到串口。
+- Decision: 扫描完成后继续启动现有键盘遥控固件；该调试扫描不识别设备类型，也不驱动 OLED。
+- Verification: 板载扫描发现 `0x3C`；用户随后拔掉 OLED 后该地址消失，确认地址属于 OLED。
+- Follow-up: 地址确认后将 OLED 接入已分配总线，继续实现屏幕显示。
+
+## 2026-12-04 / 实现 OLED 状态页面
+- Changed: 新增 `oled_display.c/.h`，使用硬件 I²C2、地址 `0x3C` 显示控制模式、目标 H/D 和倾角占位；加入 Keil 工程并在主循环刷新变化行。
+- Decision: OLED 与 MPU6050 共用 PB10/PB11；ANGLE 使用 0.1° 接口由队友后续接入，当前显示 `--.- DEG`。屏幕初始化按常见 SSD1306 128×64 配置。
+- Verification: 用户已完成 OLED 实物显示测试；静态核对 I²C2 句柄/引脚、Keil 源文件引用及显示缓存逻辑。倾角接口待接入队友数据。
+
+## 2026-12-04 / 板载状态 LED 与蜂鸣器提示
+- Changed: 新增 `status_indicator.c/.h`；PB0 红灯、PB1 绿灯、PE0 蜂鸣器按 IDLE/遥控运动状态更新，蜂鸣器使用 500 ms 响/500 ms 停；更新 CubeMX、Keil 工程和硬件/状态文档。
+- Decision: 仅在 REMOTE 且任一轴速度非零时进入运行提示；IDLE 仅亮绿灯，不改变步进状态。PB0/PB1 低有效，PE0 经 S8050 高有效驱动蜂鸣器。
+- Verification: 对照 H60 原理图/手册静态核对引脚和有效电平，检查模式/电机运行条件及启动默认关闭状态；未编译或实测 LED/蜂鸣器。
+- Status/follow-up: 烧录后确认红绿灯颜色和蜂鸣节奏；OLED 已由用户上板测试通过。
+
+## 2026-12-04 / 修正线控器待机恢复与目标输入
+- Changed: `controller.py` 中 Esc 改为停机并保持程序运行，R 恢复遥控；F2 遇到目标 NACK/超时可显示原因并重输，命令等待忽略无关 CTRL NACK；更新 README 与协议操作说明。
+- Decision: 待机期间不发送控制心跳；恢复遥控后需释放 R 和点动键才重新使能键盘控制。Ctrl+C 才退出程序。
+- Verification: Python 语法编译和应答匹配静态检查通过；未连接开发板复测串口交互。
+- Status/follow-up: 烧录当前固件后测试 Esc→R 循环及 F2 多次改设。
+
+
+## 2026-12-04 / 修复 F2 串口命令竞争与待机按键反馈
+- Changed: `controller.py` 在发送 `MODE` 前等待当前零速 `CTRL` 应答，并对模式应答做有限重试；模式切换失败时保持控制器运行。待机时忽略点动并只提示一次。
+- Decision: `MODE,IDLE` 自身负责清零电机；离开程序时直接发送该模式帧。待机输入不会改变本地或 MCU 速度。
+- Verification: Python 语法和串口 ACK/NACK 匹配检查通过；未连接开发板验证命令时序。
+- Status/follow-up: 复测 F2 设置、Esc/R 切换及待机按住方向键时无重复速度输出。

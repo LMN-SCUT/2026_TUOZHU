@@ -115,5 +115,11 @@
 ## 2026-12-04 / 增加上电 I²C 地址扫描
 - Changed: `main.c` 在初始化 I²C2 和 USART2 后扫描 0x08–0x77 的 7 位地址，并将所有应答地址打印到串口。
 - Decision: 扫描完成后继续启动现有键盘遥控固件；该调试扫描不识别设备类型，也不驱动 OLED。
-- Verification: 板载扫描在当前 OLED/电机外设接线下发现 `0x3C`，无其它 I²C 应答；设备身份尚未通过隔离复扫确认。
-- Follow-up: 若需确认 `0x3C` 确属 OLED，可断开 OLED 后重新扫描比较结果；TB6600 步进驱动器使用 STEP/DIR，不使用 I²C。
+- Verification: 板载扫描发现 `0x3C`；用户随后拔掉 OLED 后该地址消失，确认地址属于 OLED。
+- Follow-up: 地址确认后将 OLED 接入已分配总线，继续实现屏幕显示。
+
+## 2026-12-04 / 实现 OLED 状态页面
+- Changed: 新增 `oled_display.c/.h`，使用硬件 I²C2、地址 `0x3C` 显示控制模式、目标 H/D 和倾角占位；加入 Keil 工程并在主循环刷新变化行。
+- Decision: OLED 与 MPU6050 共用 PB10/PB11；ANGLE 使用 0.1° 接口由队友后续接入，当前显示 `--.- DEG`。屏幕初始化按常见 SSD1306 128×64 配置。
+- Verification: 静态核对地址、I²C2 句柄/引脚、Keil 源文件引用及显示缓存逻辑；未进行 Keil 构建或 OLED 实物显示验证。
+- Follow-up: 接回 OLED 并烧录，确认画面方向/字形；随后把队友采集的倾角接入 `OledDisplay_SetTiltTenths`。

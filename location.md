@@ -16,6 +16,8 @@
 | `Firmware/CloudLadder/Src/serial_control.c` | 线控模式切换、三轴速度帧解析、超时归零及应答 |
 | `Firmware/CloudLadder/Inc/stepper_control.h` | 三步进轴控制接口 |
 | `Firmware/CloudLadder/Src/stepper_control.c` | TIM6 定时步进脉冲与方向控制 |
+| `Firmware/CloudLadder/Inc/oled_display.h` | OLED I²C 显示接口及平台倾角更新接口 |
+| `Firmware/CloudLadder/Src/oled_display.c` | SSD1306 风格 128×64 OLED 初始化、文本绘制和模式/H/D/倾角页 |
 | `tools/pc_controller/controller.py` | Windows 命令行键盘点动工具，通过 USART2 周期发送三轴控制帧 |
 | `tools/pc_controller/requirements.txt` | 电脑端键盘控制工具的 Python 依赖 |
 | `原始硬件资料/42/TB6600升级版驱动器说明.pdf` | TB6600 光耦输入电流、ENA 与步进设置说明 |

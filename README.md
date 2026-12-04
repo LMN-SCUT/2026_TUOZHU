@@ -28,7 +28,7 @@
 
 Windows 键盘点动工具位于 `tools/pc_controller/controller.py`。安装依赖后用 `py tools/pc_controller/controller.py COM7` 启动；方向键控制仰角，W/S 控制伸缩，D/A 控制收线，空格停止，F2 可在运行中设置或修改 OLED 显示用目标 H/D，Esc 退出并回到待机。修改目标前程序会先停止电机。默认速度为 100 steps/s，可用 `--elevation-rate`、`--extension-rate`、`--reel-rate` 分别设置。
 
-当前调试固件每次上电都会扫描 I²C2，并通过 USART2/COM 口打印总线应答地址；确认地址后再移除扫描代码并开发 OLED 驱动。
+当前固件在上电时初始化地址为 `0x3C` 的 OLED；屏幕显示模式、目标 H/D 和倾角占位值。OLED 通过 I²C2（PB10/PB11）与梯端 MPU6050 共用总线。OLED 控制芯片按 SSD1306 兼容方式初始化，实屏显示待验证。
 
 ```powershell
 py -m pip install -r tools/pc_controller/requirements.txt

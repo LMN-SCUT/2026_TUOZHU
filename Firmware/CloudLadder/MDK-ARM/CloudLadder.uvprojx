@@ -387,6 +387,11 @@
           <GroupName>Application/User</GroupName>
           <Files>
             <File>
+              <FileName>oled_display.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Src/oled_display.c</FilePath>
+            </File>
+            <File>
               <FileName>serial_control.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Src/serial_control.c</FilePath>

@@ -49,6 +49,21 @@ static uint16_t target_height_mm;
 static uint16_t target_span_mm;
 static bool target_position_valid;
 
+const char *SerialControl_GetModeName(void)
+{
+  switch (control_mode)
+  {
+    case CONTROL_MODE_IDLE:
+      return "IDLE";
+    case CONTROL_MODE_REMOTE:
+      return "REMOTE";
+    case CONTROL_MODE_VISION:
+      return "VISION";
+    default:
+      return "UNKNOWN";
+  }
+}
+
 static void SerialControl_SendLine(const char *line)
 {
   (void)HAL_UART_Transmit(&huart2, (uint8_t *)line, (uint16_t)strlen(line), SERIAL_TX_TIMEOUT_MS);

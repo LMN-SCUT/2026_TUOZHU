@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-04 / 协议对齐团队：轴序修正 + TARGET 命令
+- Changed: `Firmware/StepperSerial/PROTOCOL.md` 中 `CTRL` 的轴序改为与 `communication_protocols.md` 一致（v1=仰角 PC4/PC5，v2=伸缩 PC2/PC3，v3=收线 PA2/PA3）；新增 `TARGET,<H_mm>,<D_mm>` 命令说明。固件同步对调了轴 1/轴 2 的引脚定义并实现 `TARGET`。
+- Decision: 以团队已有协议为准，避免上位机程序改动；`TARGET` 仅更新 OLED 显示目标，不参与电机控制。
+- Verification: 固件编译通过（0 error 0 warning）；尚未接电机实测，轴序一致性待台架确认。
+- Status/follow-up: 待接入 TB6600 与电机后验证三轴实际对应关系。
+
 ## 2026-12-03 / 三轴步进串口协议
 - Changed: 新增 `Firmware/StepperSerial/PROTOCOL.md`，完整定义三轴步进的串口协议；`location.md` 登记该文件。
 - Decision: 协议在团队原 `MODE`/`CTRL` 基础上只做增补（`TEST`/`STOP`/`STAT`/心跳），保持向后兼容，原有上位机程序无需改动。实际执行速度上限设为 300 步/秒，并加入单轴互锁、500ms 看门狗、速度削顶三重保护。

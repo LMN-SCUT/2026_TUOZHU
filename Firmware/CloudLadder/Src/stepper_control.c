@@ -61,6 +61,13 @@ void StepperControl_Stop(void)
   StepperControl_SetSpeeds(0, 0, 0);
 }
 
+bool StepperControl_IsMoving(void)
+{
+  return axes[0].requested_steps_s != 0 ||
+         axes[1].requested_steps_s != 0 ||
+         axes[2].requested_steps_s != 0;
+}
+
 void StepperControl_Tick(void)
 {
   uint8_t i;

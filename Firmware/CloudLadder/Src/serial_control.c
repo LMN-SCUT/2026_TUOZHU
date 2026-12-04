@@ -64,6 +64,16 @@ const char *SerialControl_GetModeName(void)
   }
 }
 
+bool SerialControl_IsIdle(void)
+{
+  return control_mode == CONTROL_MODE_IDLE;
+}
+
+bool SerialControl_IsRemote(void)
+{
+  return control_mode == CONTROL_MODE_REMOTE;
+}
+
 static void SerialControl_SendLine(const char *line)
 {
   (void)HAL_UART_Transmit(&huart2, (uint8_t *)line, (uint16_t)strlen(line), SERIAL_TX_TIMEOUT_MS);
@@ -155,12 +165,6 @@ static void SetMode(ControlMode_t mode)
 {
   control_mode = mode;
   StepperControl_Stop();
-  if (mode != CONTROL_MODE_REMOTE)
-  {
-    HAL_GPIO_WritePin(GPIOB, LED_RUN_Pin, GPIO_PIN_SET);
-  }
-  HAL_GPIO_WritePin(GPIOB, LED_STATUS_Pin,
-                    (mode == CONTROL_MODE_VISION) ? GPIO_PIN_RESET : GPIO_PIN_SET);
 }
 
 static void HandleModeCommand(char **fields, uint8_t count)
@@ -270,7 +274,6 @@ static void HandleControlCommand(char **fields, uint8_t count)
                              frame.extension_steps_s,
                              frame.reel_steps_s);
     last_control_frame_tick = HAL_GetTick();
-    HAL_GPIO_WritePin(GPIOB, LED_RUN_Pin, GPIO_PIN_RESET);
     (void)snprintf(frame.response, sizeof(frame.response), "ACK,%u,REMOTE\r\n",
                    (unsigned int)sequence);
   }

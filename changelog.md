@@ -121,5 +121,10 @@
 ## 2026-12-04 / 实现 OLED 状态页面
 - Changed: 新增 `oled_display.c/.h`，使用硬件 I²C2、地址 `0x3C` 显示控制模式、目标 H/D 和倾角占位；加入 Keil 工程并在主循环刷新变化行。
 - Decision: OLED 与 MPU6050 共用 PB10/PB11；ANGLE 使用 0.1° 接口由队友后续接入，当前显示 `--.- DEG`。屏幕初始化按常见 SSD1306 128×64 配置。
-- Verification: 静态核对地址、I²C2 句柄/引脚、Keil 源文件引用及显示缓存逻辑；未进行 Keil 构建或 OLED 实物显示验证。
-- Follow-up: 接回 OLED 并烧录，确认画面方向/字形；随后把队友采集的倾角接入 `OledDisplay_SetTiltTenths`。
+- Verification: 用户已完成 OLED 实物显示测试；静态核对 I²C2 句柄/引脚、Keil 源文件引用及显示缓存逻辑。倾角接口待接入队友数据。
+
+## 2026-12-04 / 板载状态 LED 与蜂鸣器提示
+- Changed: 新增 `status_indicator.c/.h`；PB0 红灯、PB1 绿灯、PE0 蜂鸣器按 IDLE/遥控运动状态更新，蜂鸣器使用 500 ms 响/500 ms 停；更新 CubeMX、Keil 工程和硬件/状态文档。
+- Decision: 仅在 REMOTE 且任一轴速度非零时进入运行提示；IDLE 仅亮绿灯，不改变步进状态。PB0/PB1 低有效，PE0 经 S8050 高有效驱动蜂鸣器。
+- Verification: 对照 H60 原理图/手册静态核对引脚和有效电平，检查模式/电机运行条件及启动默认关闭状态；未编译或实测 LED/蜂鸣器。
+- Status/follow-up: 烧录后确认红绿灯颜色和蜂鸣节奏；OLED 已由用户上板测试通过。

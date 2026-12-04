@@ -20,6 +20,7 @@
 #include "main.h"
 #include "oled_display.h"
 #include "serial_control.h"
+#include "status_indicator.h"
 #include "stepper_control.h"
 
 /* Private includes ----------------------------------------------------------*/
@@ -104,6 +105,7 @@ int main(void)
   /* USER CODE BEGIN 2 */
   StepperControl_Init();
   SerialControl_Init();
+  StatusIndicator_Init();
 
   /* USER CODE END 2 */
 
@@ -116,6 +118,7 @@ int main(void)
     /* USER CODE BEGIN 3 */
     SerialControl_Process();
     OledDisplay_Process();
+    StatusIndicator_Process();
   }
   /* USER CODE END 3 */
 }
@@ -285,7 +288,8 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_WritePin(GPIOA, STEP_REEL_Pin|DIR_REEL_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOB, LED_RUN_Pin|LED_STATUS_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOB, LED_RUN_Pin|LED_STATUS_Pin, GPIO_PIN_SET);
+  HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pins : STEP_EXTENSION_Pin DIR_EXTENSION_Pin STEP_ELEVATION_Pin DIR_ELEVATION_Pin */
   GPIO_InitStruct.Pin = STEP_EXTENSION_Pin|DIR_EXTENSION_Pin|
@@ -321,11 +325,12 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(ESTOP_AUX_NC_GPIO_Port, &GPIO_InitStruct);
 
-  /*Configure GPIO pin : PE0 */
-  GPIO_InitStruct.Pin = GPIO_PIN_0;
-  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  /*Configure GPIO pin : BUZZER_Pin */
+  GPIO_InitStruct.Pin = BUZZER_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(GPIOE, &GPIO_InitStruct);
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(BUZZER_GPIO_Port, &GPIO_InitStruct);
 
   /* USER CODE BEGIN MX_GPIO_Init_2 */
 

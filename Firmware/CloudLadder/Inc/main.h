@@ -83,6 +83,8 @@ void StepperControl_Tick(void);
 #define LED_RUN_GPIO_Port GPIOB
 #define LED_STATUS_Pin GPIO_PIN_1
 #define LED_STATUS_GPIO_Port GPIOB
+#define BUZZER_Pin GPIO_PIN_0
+#define BUZZER_GPIO_Port GPIOE
 #define LIMIT_1_NC_Pin GPIO_PIN_11
 #define LIMIT_1_NC_GPIO_Port GPIOA
 #define LIMIT_2_NC_Pin GPIO_PIN_12

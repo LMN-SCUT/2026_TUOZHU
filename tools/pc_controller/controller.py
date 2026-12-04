@@ -226,7 +226,13 @@ def send_and_wait(
             raise serial.SerialException(line.removeprefix("SERIAL_ERROR,"))
         if line.startswith("NACK,"):
             command_kind = command.split(",", 1)[0]
-            if line.startswith(f"NACK,{command_kind},") or line.startswith("NACK,FRAME,"):
+            expected_sequence = command.split(",")[1] if command_kind == "CTRL" else None
+            is_command_nack = line.startswith(f"NACK,{command_kind},")
+            is_control_nack = (
+                expected_sequence is not None
+                and line.startswith(f"NACK,{expected_sequence},")
+            )
+            if is_command_nack or is_control_nack or line.startswith("NACK,FRAME,"):
                 print(f"MCU rejected {command}: {line}")
                 return False
             print(f"MCU: {line}")
@@ -247,6 +253,37 @@ def send_control(
 ) -> int:
     send_line(port, f"CTRL,{sequence},{speeds[0]},{speeds[1]},{speeds[2]}")
     return (sequence + 1) & 0xFFFF
+
+
+def send_control_and_wait(
+    port: serial.Serial,
+    rx_queue: queue.Queue[str],
+    sequence: int,
+    speeds: tuple[int, int, int],
+) -> tuple[int, bool]:
+    next_sequence = send_control(port, sequence, speeds)
+    acknowledged = send_and_wait(
+        port,
+        rx_queue,
+        f"CTRL,{sequence},{speeds[0]},{speeds[1]},{speeds[2]}",
+        f"ACK,{sequence},REMOTE",
+    )
+    return next_sequence, acknowledged
+
+
+def send_mode_with_retry(
+    port: serial.Serial,
+    rx_queue: queue.Queue[str],
+    mode: str,
+    attempts: int = 3,
+) -> bool:
+    for attempt in range(attempts):
+        if send_and_wait(port, rx_queue, f"MODE,{mode}", f"ACK,MODE,{mode}"):
+            return True
+        if attempt + 1 < attempts:
+            print(f"Retrying MODE,{mode} ({attempt + 2}/{attempts})...")
+            time.sleep(0.05)
+    return False
 
 
 def parse_args() -> argparse.Namespace:
@@ -278,6 +315,7 @@ def run() -> int:
     require_release = True
     space_stop_latched = False
     idle_paused = False
+    idle_jog_warning_shown = False
 
     print(f"Opening {args.port} at {BAUD_RATE} 8N1...")
     print("Hold ↑/↓: 仰角 | W/S: 伸缩 | D/A: 收线 | Space: stop all")
@@ -311,9 +349,7 @@ def run() -> int:
                     space_stop_latched = update_space_stop_latch(space_stop_latched, keys_down)
 
                     if focused and idle_paused and key_is_down(VK_R):
-                        if send_and_wait(
-                            port, rx_queue, "MODE,REMOTE", "ACK,MODE,REMOTE"
-                        ):
+                        if send_mode_with_retry(port, rx_queue, "REMOTE"):
                             idle_paused = False
                             require_release = True
                             next_control_at = time.monotonic()
@@ -326,6 +362,14 @@ def run() -> int:
                     if not focused:
                         require_release = True
                         new_speeds = (0, 0, 0)
+                    elif idle_paused:
+                        new_speeds = (0, 0, 0)
+                        if any(key in keys_down for key in CONTROL_KEYS):
+                            if not idle_jog_warning_shown:
+                                print("IDLE: jog keys ignored. Press R to resume remote mode.")
+                                idle_jog_warning_shown = True
+                        else:
+                            idle_jog_warning_shown = False
                     elif require_release:
                         if not keys_down and not key_is_down(VK_F2) and not key_is_down(VK_ESCAPE):
                             require_release = False
@@ -337,25 +381,32 @@ def run() -> int:
 
                     if focused and not idle_paused and not require_release and key_is_down(VK_ESCAPE):
                         current_speeds = (0, 0, 0)
-                        sequence = send_control(port, sequence, current_speeds)
-                        if send_and_wait(port, rx_queue, "MODE,IDLE", "ACK,MODE,IDLE"):
+                        sequence, _ = send_control_and_wait(
+                            port, rx_queue, sequence, current_speeds
+                        )
+                        if send_mode_with_retry(port, rx_queue, "IDLE"):
                             idle_paused = True
                             require_release = True
                             space_stop_latched = False
+                            idle_jog_warning_shown = False
                             print("Stopped; STM32 is in IDLE. Press R to resume remote mode or Ctrl+C to exit.")
                         else:
-                            print("Could not confirm IDLE; press Esc again to retry.")
+                            require_release = True
+                            print("Could not confirm IDLE; controls remain stopped. Release keys, then press Esc to retry.")
                         time.sleep(0.15)
                         continue
 
                     if focused and not idle_paused and not require_release and key_is_down(VK_F2):
                         require_release = True
                         current_speeds = (0, 0, 0)
-                        sequence = send_control(port, sequence, current_speeds)
-                        if not send_and_wait(
-                            port, rx_queue, "MODE,IDLE", "ACK,MODE,IDLE"
-                        ):
-                            raise serial.SerialException("No ACK received while pausing for target entry.")
+                        sequence, _ = send_control_and_wait(
+                            port, rx_queue, sequence, current_speeds
+                        )
+                        if not send_mode_with_retry(port, rx_queue, "IDLE"):
+                            current_speeds = (0, 0, 0)
+                            print("Could not confirm IDLE; target input cancelled. Release keys and press F2 to retry.")
+                            time.sleep(0.15)
+                            continue
                         print("Enter the new display target. Motors are stopped while setting it.")
                         height_mm = parse_target_value("Target height H (0-1600 mm): ", 0, 1600)
                         span_mm = parse_target_value("Target span D (400-1400 mm): ", 400, 1400)
@@ -371,11 +422,12 @@ def run() -> int:
                             print("Target update was rejected or timed out. Enter new values and retry.")
                             height_mm = parse_target_value("Target height H (0-1600 mm): ", 0, 1600)
                             span_mm = parse_target_value("Target span D (400-1400 mm): ", 400, 1400)
-                        while not send_and_wait(
-                            port, rx_queue, "MODE,REMOTE", "ACK,MODE,REMOTE"
-                        ):
-                            print("REMOTE mode was not acknowledged. Press Enter to retry, or Ctrl+C to exit.")
-                            input()
+                        if not send_mode_with_retry(port, rx_queue, "REMOTE"):
+                            idle_paused = True
+                            idle_jog_warning_shown = False
+                            print("Target was saved, but REMOTE was not acknowledged. Press R to retry.")
+                            time.sleep(0.15)
+                            continue
                         next_control_at = time.monotonic()
                         if target_acknowledged:
                             print(f"Target set to H={height_mm} mm, D={span_mm} mm; remote mode resumed.")
@@ -421,8 +473,6 @@ def run() -> int:
             finally:
                 if not idle_paused:
                     try:
-                        send_control(port, sequence, (0, 0, 0))
-                        time.sleep(0.02)
                         send_line(port, "MODE,IDLE")
                         port.flush()
                         time.sleep(0.05)

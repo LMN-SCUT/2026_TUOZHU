@@ -26,7 +26,7 @@
 
 电脑 USB 连接 OpenCTR H60 板载通信口；CH9102 与 USART2 的内部接线为 TXD→PD6/RX、PD5/TX→RXD。协议和步进映射见 `communication_protocols.md`、`hardware_interfaces.md`。使用 Keil uVision 打开 `Firmware/CloudLadder/MDK-ARM/CloudLadder.uvprojx` 构建。K230 的 UART4 接口和自动视觉协议尚未配置、定义。
 
-Windows 键盘点动工具位于 `tools/pc_controller/controller.py`。安装依赖后用 `py tools/pc_controller/controller.py COM7` 启动；方向键控制仰角，W/S 控制伸缩，D/A 控制收线，空格停止，F2 可在运行中设置或修改 OLED 显示用目标 H/D，Esc 停止并留在待机，R 恢复遥控，Ctrl+C 退出。修改目标前程序会先停止电机。默认速度为 100 steps/s，可用 `--elevation-rate`、`--extension-rate`、`--reel-rate` 分别设置。
+Windows 键盘点动工具位于 `tools/pc_controller/controller.py`。安装依赖后用 `py tools/pc_controller/controller.py COM7` 启动；方向键控制仰角，W/S 控制伸缩，D/A 控制收线，空格停止，F2 可在运行中设置或修改 OLED 显示用目标 H/D，Esc 停止并留在待机，R 恢复遥控，Ctrl+C 退出。待机时点动键无效并只提示一次；修改目标前程序会先停止电机。默认速度为 100 steps/s，可用 `--elevation-rate`、`--extension-rate`、`--reel-rate` 分别设置。
 
 当前固件在上电时初始化地址为 `0x3C` 的 OLED；屏幕显示模式、目标 H/D 和倾角占位值。OLED 通过 I²C2（PB10/PB11）与梯端 MPU6050 共用总线，已完成上板显示测试。待机亮绿灯；遥控模式下电机有速度指令时亮红灯并以 500 ms 响/500 ms 停提示，电机停止时蜂鸣器关闭。LED/蜂鸣器提示效果待烧录验证。
 

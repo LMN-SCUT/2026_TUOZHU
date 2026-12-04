@@ -134,3 +134,10 @@
 - Decision: 待机期间不发送控制心跳；恢复遥控后需释放 R 和点动键才重新使能键盘控制。Ctrl+C 才退出程序。
 - Verification: Python 语法编译和应答匹配静态检查通过；未连接开发板复测串口交互。
 - Status/follow-up: 烧录当前固件后测试 Esc→R 循环及 F2 多次改设。
+
+
+## 2026-12-04 / 修复 F2 串口命令竞争与待机按键反馈
+- Changed: `controller.py` 在发送 `MODE` 前等待当前零速 `CTRL` 应答，并对模式应答做有限重试；模式切换失败时保持控制器运行。待机时忽略点动并只提示一次。
+- Decision: `MODE,IDLE` 自身负责清零电机；离开程序时直接发送该模式帧。待机输入不会改变本地或 MCU 速度。
+- Verification: Python 语法和串口 ACK/NACK 匹配检查通过；未连接开发板验证命令时序。
+- Status/follow-up: 复测 F2 设置、Esc/R 切换及待机按住方向键时无重复速度输出。

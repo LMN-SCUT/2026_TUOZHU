@@ -32,6 +32,8 @@ TARGET,<H_mm>,<D_mm>\n
 
 H 范围为 0–1600 mm，D 范围为 400–1400 mm。该帧只更新主控保存的显示目标，不参与电机控制；有效值可由 `SerialControl_GetTargetPosition` 供 OLED 模块读取，MCU 复位后需重新设置。成功响应 `ACK,TARGET,<H_mm>,<D_mm>\r\n`；格式错误或超范围响应 `NACK,TARGET,BAD_FORMAT\r\n` 或 `NACK,TARGET,RANGE\r\n`。遥控程序可在运行中多次改设；改设时先停车并进入 `IDLE`，设置完成后再恢复 `REMOTE`。
 
+电脑控制程序按 Esc 停止并切到 `IDLE` 后保持运行；按 R 切回 `REMOTE`，释放 R 和所有点动键后重新允许控制。Ctrl+C 才会关闭程序并将主控置于 `IDLE`。
+
 ### 模式命令
 
 ```text

@@ -27,6 +27,7 @@ RATE_LIMIT_STEPS_S = 1000
 
 VK_ESCAPE = 0x1B
 VK_F2 = 0x71
+VK_R = 0x52
 VK_SPACE = 0x20
 VK_UP = 0x26
 VK_DOWN = 0x28
@@ -36,7 +37,7 @@ VK_S = 0x53
 VK_W = 0x57
 
 CONTROL_KEYS = (VK_UP, VK_DOWN, VK_W, VK_S, VK_A, VK_D)
-POLLED_KEYS = CONTROL_KEYS + (VK_SPACE,)
+POLLED_KEYS = CONTROL_KEYS + (VK_SPACE, VK_R)
 
 
 @lru_cache(maxsize=None)
@@ -223,6 +224,13 @@ def send_and_wait(
             return True
         if line.startswith("SERIAL_ERROR,"):
             raise serial.SerialException(line.removeprefix("SERIAL_ERROR,"))
+        if line.startswith("NACK,"):
+            command_kind = command.split(",", 1)[0]
+            if line.startswith(f"NACK,{command_kind},") or line.startswith("NACK,FRAME,"):
+                print(f"MCU rejected {command}: {line}")
+                return False
+            print(f"MCU: {line}")
+            continue
         if line.startswith("NACK,") and line.endswith(",NOT_REMOTE"):
             if not last_not_remote_reported:
                 print("MCU was IDLE; waiting for mode acknowledgement before sending control frames.")
@@ -269,10 +277,11 @@ def run() -> int:
     current_speeds = (0, 0, 0)
     require_release = True
     space_stop_latched = False
+    idle_paused = False
 
     print(f"Opening {args.port} at {BAUD_RATE} 8N1...")
     print("Hold ↑/↓: 仰角 | W/S: 伸缩 | D/A: 收线 | Space: stop all")
-    print("F2: set/change OLED target H/D | Esc: stop and exit")
+    print("F2: set/change OLED target H/D | Esc: stop and wait | R: resume remote")
     print("Rates (+/- steps/s): elevation={}, extension={}, reel={}".format(*rates))
     print("Keys are active only while this terminal is focused. Physical directions need calibration.")
     print("Release all jog keys once to arm the keyboard controls.")
@@ -301,6 +310,19 @@ def run() -> int:
                     keys_down = {key for key in POLLED_KEYS if key_is_down(key)}
                     space_stop_latched = update_space_stop_latch(space_stop_latched, keys_down)
 
+                    if focused and idle_paused and key_is_down(VK_R):
+                        if send_and_wait(
+                            port, rx_queue, "MODE,REMOTE", "ACK,MODE,REMOTE"
+                        ):
+                            idle_paused = False
+                            require_release = True
+                            next_control_at = time.monotonic()
+                            print("Remote mode resumed; release R and all jog keys to arm controls.")
+                        else:
+                            print("Could not resume remote mode; press R to retry.")
+                        time.sleep(0.15)
+                        continue
+
                     if not focused:
                         require_release = True
                         new_speeds = (0, 0, 0)
@@ -313,10 +335,20 @@ def run() -> int:
                     else:
                         new_speeds = calculate_speeds(keys_down, rates)
 
-                    if focused and key_is_down(VK_ESCAPE):
-                        break
+                    if focused and not idle_paused and not require_release and key_is_down(VK_ESCAPE):
+                        current_speeds = (0, 0, 0)
+                        sequence = send_control(port, sequence, current_speeds)
+                        if send_and_wait(port, rx_queue, "MODE,IDLE", "ACK,MODE,IDLE"):
+                            idle_paused = True
+                            require_release = True
+                            space_stop_latched = False
+                            print("Stopped; STM32 is in IDLE. Press R to resume remote mode or Ctrl+C to exit.")
+                        else:
+                            print("Could not confirm IDLE; press Esc again to retry.")
+                        time.sleep(0.15)
+                        continue
 
-                    if focused and key_is_down(VK_F2):
+                    if focused and not idle_paused and not require_release and key_is_down(VK_F2):
                         require_release = True
                         current_speeds = (0, 0, 0)
                         sequence = send_control(port, sequence, current_speeds)
@@ -327,18 +359,23 @@ def run() -> int:
                         print("Enter the new display target. Motors are stopped while setting it.")
                         height_mm = parse_target_value("Target height H (0-1600 mm): ", 0, 1600)
                         span_mm = parse_target_value("Target span D (400-1400 mm): ", 400, 1400)
-                        expected_target_ack = f"ACK,TARGET,{height_mm},{span_mm}"
-                        target_acknowledged = send_and_wait(
-                            port, rx_queue,
-                            f"TARGET,{height_mm},{span_mm}",
-                            expected_target_ack,
-                        )
-                        if not target_acknowledged:
-                            print("Target was not acknowledged; the previous target may remain.")
-                        if not send_and_wait(
+                        while True:
+                            expected_target_ack = f"ACK,TARGET,{height_mm},{span_mm}"
+                            target_acknowledged = send_and_wait(
+                                port, rx_queue,
+                                f"TARGET,{height_mm},{span_mm}",
+                                expected_target_ack,
+                            )
+                            if target_acknowledged:
+                                break
+                            print("Target update was rejected or timed out. Enter new values and retry.")
+                            height_mm = parse_target_value("Target height H (0-1600 mm): ", 0, 1600)
+                            span_mm = parse_target_value("Target span D (400-1400 mm): ", 400, 1400)
+                        while not send_and_wait(
                             port, rx_queue, "MODE,REMOTE", "ACK,MODE,REMOTE"
                         ):
-                            raise serial.SerialException("No ACK received while resuming REMOTE mode.")
+                            print("REMOTE mode was not acknowledged. Press Enter to retry, or Ctrl+C to exit.")
+                            input()
                         next_control_at = time.monotonic()
                         if target_acknowledged:
                             print(f"Target set to H={height_mm} mm, D={span_mm} mm; remote mode resumed.")
@@ -350,7 +387,7 @@ def run() -> int:
                         current_speeds = new_speeds
 
                     now = time.monotonic()
-                    if now >= next_control_at:
+                    if not idle_paused and now >= next_control_at:
                         sequence = send_control(port, sequence, current_speeds)
                         next_control_at = now + CONTROL_PERIOD_S
 
@@ -382,17 +419,18 @@ def run() -> int:
 
                     time.sleep(POLL_PERIOD_S)
             finally:
-                try:
-                    send_control(port, sequence, (0, 0, 0))
-                    time.sleep(0.02)
-                    send_line(port, "MODE,IDLE")
-                    port.flush()
-                    time.sleep(0.05)
-                except (serial.SerialException, OSError):
-                    pass
+                if not idle_paused:
+                    try:
+                        send_control(port, sequence, (0, 0, 0))
+                        time.sleep(0.02)
+                        send_line(port, "MODE,IDLE")
+                        port.flush()
+                        time.sleep(0.05)
+                    except (serial.SerialException, OSError):
+                        pass
                 stop_event.set()
                 reader.join(timeout=0.2)
-        print("Stopped; STM32 returned to IDLE.")
+        print("Controller closed; STM32 returned to IDLE.")
         return 0
     except serial.SerialException as exc:
         print(f"Serial error: {exc}", file=sys.stderr)

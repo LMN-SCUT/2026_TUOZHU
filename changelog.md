@@ -128,3 +128,9 @@
 - Decision: 仅在 REMOTE 且任一轴速度非零时进入运行提示；IDLE 仅亮绿灯，不改变步进状态。PB0/PB1 低有效，PE0 经 S8050 高有效驱动蜂鸣器。
 - Verification: 对照 H60 原理图/手册静态核对引脚和有效电平，检查模式/电机运行条件及启动默认关闭状态；未编译或实测 LED/蜂鸣器。
 - Status/follow-up: 烧录后确认红绿灯颜色和蜂鸣节奏；OLED 已由用户上板测试通过。
+
+## 2026-12-04 / 修正线控器待机恢复与目标输入
+- Changed: `controller.py` 中 Esc 改为停机并保持程序运行，R 恢复遥控；F2 遇到目标 NACK/超时可显示原因并重输，命令等待忽略无关 CTRL NACK；更新 README 与协议操作说明。
+- Decision: 待机期间不发送控制心跳；恢复遥控后需释放 R 和点动键才重新使能键盘控制。Ctrl+C 才退出程序。
+- Verification: Python 语法编译和应答匹配静态检查通过；未连接开发板复测串口交互。
+- Status/follow-up: 烧录当前固件后测试 Esc→R 循环及 F2 多次改设。

@@ -58,6 +58,7 @@ static void MX_GPIO_Init(void);
 static void MX_I2C2_Init(void);
 static void MX_TIM10_Init(void);
 static void MX_USART2_UART_Init(void);
+static void I2C2_ScanDevices(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -99,6 +100,7 @@ int main(void)
   MX_I2C2_Init();
   MX_TIM10_Init();
   MX_USART2_UART_Init();
+  I2C2_ScanDevices();
   /* USER CODE BEGIN 2 */
   StepperControl_Init();
   SerialControl_Init();
@@ -115,6 +117,42 @@ int main(void)
     SerialControl_Process();
   }
   /* USER CODE END 3 */
+}
+
+static void I2C2_ScanDevices(void)
+{
+  static const char hex_digits[] = "0123456789ABCDEF";
+  static const uint8_t scan_start[] = "I2C2 scan start (7-bit addresses):\r\n";
+  static const uint8_t no_devices[] = "I2C2 scan: no devices found\r\n";
+  static const uint8_t scan_done[] = "I2C2 scan done\r\n";
+  static const uint8_t line_ending[] = "\r\n";
+  uint8_t address;
+  uint8_t found = 0U;
+
+  (void)HAL_UART_Transmit(&huart2, (uint8_t *)scan_start,
+                          (uint16_t)(sizeof(scan_start) - 1U), 100U);
+
+  for (address = 0x08U; address <= 0x77U; address++)
+  {
+    if (HAL_I2C_IsDeviceReady(&hi2c2, (uint16_t)(address << 1U), 2U, 10U) == HAL_OK)
+    {
+      uint8_t response[10] = {'I', '2', 'C', '2', ' ', '0', 'x', '0', '0', '\0'};
+      response[7] = (uint8_t)hex_digits[(address >> 4U) & 0x0FU];
+      response[8] = (uint8_t)hex_digits[address & 0x0FU];
+      (void)HAL_UART_Transmit(&huart2, response, 9U, 100U);
+      (void)HAL_UART_Transmit(&huart2, (uint8_t *)line_ending,
+                              (uint16_t)(sizeof(line_ending) - 1U), 100U);
+      found++;
+    }
+  }
+
+  if (found == 0U)
+  {
+    (void)HAL_UART_Transmit(&huart2, (uint8_t *)no_devices,
+                            (uint16_t)(sizeof(no_devices) - 1U), 100U);
+  }
+  (void)HAL_UART_Transmit(&huart2, (uint8_t *)scan_done,
+                          (uint16_t)(sizeof(scan_done) - 1U), 100U);
 }
 
 /**

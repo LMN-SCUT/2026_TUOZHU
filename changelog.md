@@ -111,3 +111,9 @@
 - Changed: 按 OLED 四针 GND/VCC/SCL/SDA 照片，将 OLED 分配到梯端 MPU6050 所用 I²C2（PB10/PB11）；精简硬件表中的旧 SPI 候选并登记待核电气项。
 - Decision: OLED 与 MPU6050 共用 I²C 总线，不新增 MCU 引脚；模块供电/逻辑电平、地址和上拉待实物核对。
 - Verification: 对照照片接口丝印及 OpenCTR H60 手册的 I²C2 引脚分配完成静态核对；未接线或扫描设备地址。
+
+## 2026-12-04 / 增加上电 I²C 地址扫描
+- Changed: `main.c` 在初始化 I²C2 和 USART2 后扫描 0x08–0x77 的 7 位地址，并将所有应答地址打印到串口。
+- Decision: 扫描完成后继续启动现有键盘遥控固件；该调试扫描不识别设备类型，也不驱动 OLED。
+- Verification: 静态检查扫描范围、HAL 地址左移格式和 USART2 输出；未在开发板上编译/运行。
+- Follow-up: 烧录后打开 115200/8N1 串口终端并复位，记录 I²C2 scan 输出以区分 OLED 与 MPU6050 地址。

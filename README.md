@@ -4,7 +4,7 @@
 
 ## 当前项目状态
 
-现阶段已完成赛题需求基线梳理，并建立 STM32F407VET6 HAL 工程骨架。团队已确定 OpenCTR H60、两路 42 步进/TB6600、MG996、HC-05 和梯端 MPU6050；OLED 型号/接口仍待确认。固件目前只初始化外设，不实现动作或应用协议。
+当前功能分支 `feature/wired-manual-serial-control` 使用电脑通过板载 CH9102/USART2 虚拟 COM 口手动遥控三台步进电机，模式为待机、遥控和视觉预留。串口控制超时会将步频清零并回待机。TB6600 光耦缓冲电路和硬件急停确认前，需谨慎进行台架点动测试。
 
 ## 方案边界与软件职责
 
@@ -24,10 +24,21 @@
 
 ## 后续开发入口
 
-使用 STM32CubeMX 打开 `Firmware/CloudLadder/CloudLadder.ioc` 修改外设配置；使用 Keil uVision 打开 `Firmware/CloudLadder/MDK-ARM/CloudLadder.uvprojx` 构建。HC-05 UART4 文本接收测试驱动已实现，能解析模式命令并用板载 LED 指示；当前不驱动电机/舵机。手机联调可用支持 SPP 和 LF 行尾的 Android 蓝牙串口终端；自有手机 App 尚未包含在本仓库。K230 UART2 已初始化，视觉帧和运动安全状态机待实现。
+电脑 USB 连接 OpenCTR H60 板载通信口；CH9102 与 USART2 的内部接线为 TXD→PD6/RX、PD5/TX→RXD。协议和步进映射见 `communication_protocols.md`、`hardware_interfaces.md`。使用 Keil uVision 打开 `Firmware/CloudLadder/MDK-ARM/CloudLadder.uvprojx` 构建。K230 的 UART4 接口和自动视觉协议尚未配置、定义。
+
+Windows 键盘点动工具位于 `tools/pc_controller/controller.py`。安装依赖后用 `py tools/pc_controller/controller.py COM7` 启动；方向键控制仰角，W/S 控制伸缩，D/A 控制收线，空格停止，F2 可在运行中设置或修改 OLED 显示用目标 H/D，Esc 停止并留在待机，R 恢复遥控，Ctrl+C 退出。待机时点动键无效并只提示一次；修改目标前程序会先停止电机。默认速度为 100 steps/s，可用 `--elevation-rate`、`--extension-rate`、`--reel-rate` 分别设置。
+
+当前固件在上电时初始化地址为 `0x3C` 的 OLED；屏幕显示模式、目标 H/D 和倾角占位值。OLED 通过 I²C2（PB10/PB11）与梯端 MPU6050 共用总线，已完成上板显示测试。待机亮绿灯；遥控模式下电机有速度指令时亮红灯并以 500 ms 响/500 ms 停提示，电机停止时蜂鸣器关闭。LED/蜂鸣器提示效果待烧录验证。
+
+```powershell
+py -m pip install -r tools/pc_controller/requirements.txt
+py tools/pc_controller/controller.py COM7
+```
+
+启动前关闭串口调试助手以释放 COM 口。程序每 100 ms 发送最新三轴控制帧；松开按键会停止对应轴，空格锁止全部轴直到松开点动键。终端失去焦点时速度清零，恢复焦点后需先松开控制键再点动。物理正负方向和安全速度仍需在硬件台架上确认。
 
 本机 STM32CubeMX 安装位置记录为 `D:\stm32cubemx`；该路径不属于仓库，换电脑后需安装 CubeMX 和 STM32Cube FW_F4 V1.28.3。
 
 ## GitHub 仓库
 
-项目远程仓库：<https://github.com/LMN-SCUT/2026_TUOZHU>（本地 remote 名称：`origin`，默认分支：`main`）。后续本地提交推送到 `origin/main`。
+项目远程仓库：<https://github.com/LMN-SCUT/2026_TUOZHU>（本地 remote 名称：`origin`，主开发分支：`main`）。本次线控实现位于 `feature/wired-manual-serial-control`。

@@ -9,11 +9,20 @@
 | `communication_protocols.md` | 固件通信接口约定登记 |
 | `changelog.md` | 变更与 AI 交接记录 |
 | `instruction.md` | 项目文档与 Git 工作规范 |
-| `Firmware/CloudLadder/CloudLadder.ioc` | STM32CubeMX 配置：STM32F407VET6、GPIO、I²C2、UART4/USART2、TIM8 PWM |
+| `Firmware/CloudLadder/CloudLadder.ioc` | STM32CubeMX 配置：STM32F407VET6、GPIO、I²C2、USART2 电脑线控、TIM10/PB8 舵机 PWM；K230 UART4 尚未配置 |
 | `Firmware/CloudLadder/Inc/` | HAL 工程头文件和 MCU 配置 |
 | `Firmware/CloudLadder/Src/` | HAL 主程序、时钟、外设/MSP 和中断初始化 |
-| `Firmware/CloudLadder/Inc/bluetooth.h` | HC-05 测试驱动的初始化和主循环处理接口 |
-| `Firmware/CloudLadder/Src/bluetooth.c` | UART4 中断接收、命令解析、ACK/NACK 回包和 LED 测试指示 |
+| `Firmware/CloudLadder/Inc/serial_control.h` | 电脑 USART2 线控协议处理接口 |
+| `Firmware/CloudLadder/Src/serial_control.c` | 线控模式切换、三轴速度帧解析、超时归零及应答 |
+| `Firmware/CloudLadder/Inc/stepper_control.h` | 三步进轴控制接口 |
+| `Firmware/CloudLadder/Src/stepper_control.c` | TIM6 定时步进脉冲与方向控制 |
+| `Firmware/CloudLadder/Inc/oled_display.h` | OLED I²C 显示接口及平台倾角更新接口 |
+| `Firmware/CloudLadder/Src/oled_display.c` | SSD1306 风格 128×64 OLED 初始化、文本绘制和模式/H/D/倾角页 |
+| `Firmware/CloudLadder/Inc/status_indicator.h` | 板载 LED 与蜂鸣器状态提示接口 |
+| `Firmware/CloudLadder/Src/status_indicator.c` | 按待机/遥控运动状态驱动红绿 LED 和间歇蜂鸣 |
+| `tools/pc_controller/controller.py` | Windows 命令行键盘点动工具，通过 USART2 周期发送三轴控制帧 |
+| `tools/pc_controller/requirements.txt` | 电脑端键盘控制工具的 Python 依赖 |
+| `原始硬件资料/42/TB6600升级版驱动器说明.pdf` | TB6600 光耦输入电流、ENA 与步进设置说明 |
 | `Firmware/CloudLadder/Drivers/` | STM32CubeF4 HAL 与 CMSIS 驱动源文件（CubeMX 生成拷贝） |
 | `Firmware/CloudLadder/MDK-ARM/CloudLadder.uvprojx` | Keil uVision 工程入口 |
 | `Firmware/StepperSerial/PROTOCOL.md` | 三轴步进串口控制协议：命令、响应、安全机制与速率换算 |
@@ -21,6 +30,5 @@
 | `https://github.com/LMN-SCUT/2026_TUOZHU` | GitHub 项目仓库（本地 remote：`origin`，默认分支：`main`） |
 | `原始硬件资料/开发板资料/04_开发板硬件原理图.pdf` | OpenCTR H60 原理图，核对板载硬件连接 |
 | `原始硬件资料/开发板资料/05_开发板补充资料.pdf` | OpenCTR H60 开发手册，核对资源、EXP 引脚与电气信息 |
-| `原始硬件资料/HC-05/HC-05_Datasheet.pdf` | HC-05 串口蓝牙模块资料与 I/O 电气范围 |
 | `拓竹杯初赛开题(1).pptx` | 赛事及开题需求来源 |
 | `模型文件/` | CAD/网格模型、切片文件和打印材料 |

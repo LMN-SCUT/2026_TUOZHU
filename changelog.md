@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-04 / 线控分支合并进 main（PR #3）
+- Changed: 通过 PR #3 把 `feature/wired-manual-serial-control`（19 个提交）与 `stepper-serial-control`（协议文档 + HAL 版步进移植）合并进 main，合并提交 `fa64289`。main 自此包含 HAL 三轴线控、OLED 显示、状态指示、Python 键盘遥控、TB6600 资料、三轴步进串口协议与 HAL 版参考实现。
+- Decision: 线控分支才是当前主线，main 此前落后 19 个提交；本次一次性对齐，避免后续在过期基线上开发。**后续统一从 `develop` 分支开发，不再直接向 main 提交。**
+- Verification: 合并后工程整链编译通过（临时工程副本，0 Error 0 Warning，Code=14978）；HAL 版步进模块尚未硬件联调。
+- Status/follow-up: 新建 `develop` 作为后续开发分支。
+
 ## 2026-12-04 / 三轴步进 HAL 版参考实现
 - Changed: 新增 `Firmware/StepperSerial/stepper_serial.c` 和 `stepper_serial.h`，把已在 StdPeriph 实机验证通过的步进固件移植为 HAL 版。功能与 `PROTOCOL.md` 一致：`MODE`/`CTRL`/`TEST`/`STOP`/`STAT`/`TARGET`、单轴互锁、500 ms 遥控看门狗、1500 步/秒² 速度斜坡、300 步/秒执行削顶、心跳上报。
 - Decision: 作为独立模块放在 `Firmware/StepperSerial/`，不改动 `CloudLadder` 工程现有 `stepper_control.c` / `serial_control.c`，避免影响队友主线开发；需要时整段替换即可。

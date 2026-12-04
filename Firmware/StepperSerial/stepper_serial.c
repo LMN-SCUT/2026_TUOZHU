@@ -55,6 +55,7 @@ static uint8_t line_len;
 
 static int32_t target_h_mm;
 static int32_t target_d_mm;
+static bool target_valid;
 
 /* ------------------------------------------------------------------ */
 /* UART 发送                                                          */
@@ -137,6 +138,7 @@ void StepperSerial_Init(void)
   last_reply[0] = '\0';
   target_h_mm = 0;
   target_d_mm = 0;
+  target_valid = false;
 }
 
 /* ------------------------------------------------------------------ */
@@ -224,6 +226,51 @@ bool StepperSerial_Jog(uint8_t axis, int32_t steps)
 StepperMode_t StepperSerial_GetMode(void)
 {
   return stepper_mode;
+}
+
+const char *StepperSerial_GetModeName(void)
+{
+  switch (stepper_mode)
+  {
+    case STEPPER_MODE_REMOTE:
+      return "REMOTE";
+    case STEPPER_MODE_VISION:
+      return "VISION";
+    case STEPPER_MODE_IDLE:
+    default:
+      return "IDLE";
+  }
+}
+
+bool StepperSerial_GetTarget(int32_t *height_mm, int32_t *span_mm)
+{
+  if (!target_valid)
+  {
+    return false;
+  }
+  if (height_mm != NULL)
+  {
+    *height_mm = target_h_mm;
+  }
+  if (span_mm != NULL)
+  {
+    *span_mm = target_d_mm;
+  }
+  return true;
+}
+
+bool StepperSerial_IsMoving(void)
+{
+  uint8_t i;
+
+  for (i = 0U; i < STEPPER_AXIS_COUNT; i++)
+  {
+    if (axes[i].cmd_vel != 0 || axes[i].cur_vel != 0)
+    {
+      return true;
+    }
+  }
+  return false;
 }
 
 int32_t StepperSerial_GetPosition(uint8_t axis)
@@ -590,6 +637,7 @@ static void HandleTarget(char **f, uint8_t n)
 
   target_h_mm = h;
   target_d_mm = d;
+  target_valid = true;
 
   (void)snprintf(reply, sizeof(reply), "ACK,TARGET,%ld,%ld\r\n", h, d);
   SendText(reply);

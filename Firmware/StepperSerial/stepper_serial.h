@@ -51,8 +51,13 @@ void StepperSerial_Process(void);
 
 /* 查询 */
 StepperMode_t StepperSerial_GetMode(void);
+const char *StepperSerial_GetModeName(void);
 int32_t StepperSerial_GetPosition(uint8_t axis);
 bool StepperSerial_IsJogging(void);
+bool StepperSerial_IsMoving(void);
+
+/* TARGET 命令设置过的显示目标；未设置过返回 false */
+bool StepperSerial_GetTarget(int32_t *height_mm, int32_t *span_mm);
 
 /* 外部控制接口（不经过串口时可直接调用） */
 bool StepperSerial_SetSpeeds(int16_t elevation_steps_s,

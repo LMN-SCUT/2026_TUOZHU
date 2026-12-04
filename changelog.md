@@ -106,3 +106,8 @@
 ## 2026-12-03 / 修正键盘遥控模式同步
 - Changed: 遥控器在启动、F2 目标设置和超时恢复时等待 STM32 模式 ACK 后才发送控制帧；失焦提示移除，失焦仍发送零速。
 - Verification: Python 语法和模式 ACK/滞留 `NOT_REMOTE` 队列静态测试通过；未重新连接开发板验证。
+
+## 2026-12-04 / 分配 I²C OLED 引脚
+- Changed: 按 OLED 四针 GND/VCC/SCL/SDA 照片，将 OLED 分配到梯端 MPU6050 所用 I²C2（PB10/PB11）；精简硬件表中的旧 SPI 候选并登记待核电气项。
+- Decision: OLED 与 MPU6050 共用 I²C 总线，不新增 MCU 引脚；模块供电/逻辑电平、地址和上拉待实物核对。
+- Verification: 对照照片接口丝印及 OpenCTR H60 手册的 I²C2 引脚分配完成静态核对；未接线或扫描设备地址。

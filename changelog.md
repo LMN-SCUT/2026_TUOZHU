@@ -115,5 +115,5 @@
 ## 2026-12-04 / 增加上电 I²C 地址扫描
 - Changed: `main.c` 在初始化 I²C2 和 USART2 后扫描 0x08–0x77 的 7 位地址，并将所有应答地址打印到串口。
 - Decision: 扫描完成后继续启动现有键盘遥控固件；该调试扫描不识别设备类型，也不驱动 OLED。
-- Verification: 静态检查扫描范围、HAL 地址左移格式和 USART2 输出；未在开发板上编译/运行。
-- Follow-up: 烧录后打开 115200/8N1 串口终端并复位，记录 I²C2 scan 输出以区分 OLED 与 MPU6050 地址。
+- Verification: 板载扫描在当前 OLED/电机外设接线下发现 `0x3C`，无其它 I²C 应答；设备身份尚未通过隔离复扫确认。
+- Follow-up: 若需确认 `0x3C` 确属 OLED，可断开 OLED 后重新扫描比较结果；TB6600 步进驱动器使用 STEP/DIR，不使用 I²C。

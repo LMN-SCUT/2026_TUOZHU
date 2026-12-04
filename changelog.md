@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-04 / 三轴步进 HAL 版参考实现
+- Changed: 新增 `Firmware/StepperSerial/stepper_serial.c` 和 `stepper_serial.h`，把已在 StdPeriph 实机验证通过的步进固件移植为 HAL 版。功能与 `PROTOCOL.md` 一致：`MODE`/`CTRL`/`TEST`/`STOP`/`STAT`/`TARGET`、单轴互锁、500 ms 遥控看门狗、1500 步/秒² 速度斜坡、300 步/秒执行削顶、心跳上报。
+- Decision: 作为独立模块放在 `Firmware/StepperSerial/`，不改动 `CloudLadder` 工程现有 `stepper_control.c` / `serial_control.c`，避免影响队友主线开发；需要时整段替换即可。
+- Verification: 逻辑与已实机验证的 StdPeriph 版本逐行对应（三轴点动、速度控制、单轴互锁、看门狗、点动不被打断均已实测）。本次未加入 Keil 工程，未做编译验证。
+- Status/follow-up: 若要并入主线，需在 `CloudLadder.uvprojx` 添加源文件，并删掉原 `stepper_control.c`/`serial_control.c` 中的重复 `HAL_TIM_PeriodElapsedCallback`。
+
 ## 2026-12-04 / 协议对齐团队：轴序修正 + TARGET 命令
 - Changed: `Firmware/StepperSerial/PROTOCOL.md` 中 `CTRL` 的轴序改为与 `communication_protocols.md` 一致（v1=仰角 PC4/PC5，v2=伸缩 PC2/PC3，v3=收线 PA2/PA3）；新增 `TARGET,<H_mm>,<D_mm>` 命令说明。固件同步对调了轴 1/轴 2 的引脚定义并实现 `TARGET`。
 - Decision: 以团队已有协议为准，避免上位机程序改动；`TARGET` 仅更新 OLED 显示目标，不参与电机控制。

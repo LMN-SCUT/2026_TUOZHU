@@ -3,7 +3,7 @@
 ## 2026-12-04 / 三轴步进 HAL 版参考实现
 - Changed: 新增 `Firmware/StepperSerial/stepper_serial.c` 和 `stepper_serial.h`，把已在 StdPeriph 实机验证通过的步进固件移植为 HAL 版。功能与 `PROTOCOL.md` 一致：`MODE`/`CTRL`/`TEST`/`STOP`/`STAT`/`TARGET`、单轴互锁、500 ms 遥控看门狗、1500 步/秒² 速度斜坡、300 步/秒执行削顶、心跳上报。
 - Decision: 作为独立模块放在 `Firmware/StepperSerial/`，不改动 `CloudLadder` 工程现有 `stepper_control.c` / `serial_control.c`，避免影响队友主线开发；需要时整段替换即可。
-- Verification: 逻辑与已实机验证的 StdPeriph 版本逐行对应（三轴点动、速度控制、单轴互锁、看门狗、点动不被打断均已实测）。本次未加入 Keil 工程，未做编译验证。
+- Verification: 逻辑与已实机验证的 StdPeriph 版本逐行对应（三轴点动、速度控制、单轴互锁、看门狗、点动不被打断均已实测）。已用工程同款 ARMCC 5（Cortex-M4、USE_HAL_DRIVER/STM32F407xx、工程 IncludePath）单独编译通过，0 error 0 warning；`--strict` 下本文件仍为 0 warning（仅 CMSIS 头文件内联汇编告警）。尚未加入 Keil 工程整链编译，也未做硬件联调。
 - Status/follow-up: 若要并入主线，需在 `CloudLadder.uvprojx` 添加源文件，并删掉原 `stepper_control.c`/`serial_control.c` 中的重复 `HAL_TIM_PeriodElapsedCallback`。
 
 ## 2026-12-04 / 协议对齐团队：轴序修正 + TARGET 命令

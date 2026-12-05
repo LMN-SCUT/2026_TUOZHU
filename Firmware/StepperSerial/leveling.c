@@ -28,23 +28,29 @@
 #define CFG_ERR_CLAMP       15.0f
 #define CFG_OUT_MAX         80.0f
 #define CFG_INTEG_MAX       400.0f
-#define CFG_DEAD_BAND       0.5f
+/* 死区 1.0°：平台静态噪声约 ±0.55°，死区 0.5° 时会在边界反复进出，
+ * 舵机每秒被改几次，看起来在抖。设到 1.0° 让它在死区内稳定保持。 */
+#define CFG_DEAD_BAND       1.0f
 #define CFG_FILTER_ALPHA    0.40f
 #define CFG_SLEW_MAX        2.5f
 #define CFG_DT              0.020f
 
-/* ---- 寻平 ---- */
-#define CFG_SEEK_NEAR       1.0f
-#define CFG_SEEK_STEP_FAST  3.0f
-#define CFG_SEEK_STEP_MID   1.5f
-#define CFG_SEEK_STEP_SLOW  0.6f
-#define CFG_SEEK_MAX_CYCLE  600
+/* ---- 寻平 ----
+ * 2026-12-05 降速：原 3.0/1.5/0.6 在 HAL 工程里寻平会甩到 ±50°。
+ * 舵机每周期走 3° = 150°/s，平台惯性跟不上，冲过头再反向，越摆越大。
+ * 降速后收敛慢一点，但不会甩。 */
+#define CFG_SEEK_NEAR       1.5f
+#define CFG_SEEK_STEP_FAST  1.2f
+#define CFG_SEEK_STEP_MID   0.6f
+#define CFG_SEEK_STEP_SLOW  0.25f
+#define CFG_SEEK_MAX_CYCLE  900
 
 static LevelingState_t s_state = LEVELING_OFF;
 static float s_cmd = CFG_CENTER;
 static float s_filt = 0.0f;
 static float s_integ = 0.0f;
 static float s_prev_err = 0.0f;
+static float s_out = 0.0f;   /* 上一次 PID 输出，死区内保持用 */
 static float s_angle = 0.0f;
 static uint16_t s_seek_n = 0;
 static float s_seek_a = 0.0f;
@@ -110,6 +116,7 @@ bool Leveling_Start(void)
   s_seek_a = 0.0f;
   s_integ = 0.0f;
   s_prev_err = 0.0f;
+  s_out = 0.0f;
   s_last_ms = 0U;
   s_filt = MPU6050_ReadTilt();
   s_state = LEVELING_SEEK;
@@ -216,6 +223,13 @@ static void HoldStep(float dt)
                  CFG_KD * (e - s_prev_err) / dt,
                  -CFG_OUT_MAX, CFG_OUT_MAX);
     s_prev_err = e;
+    s_out = out;
+  }
+  else
+  {
+    /* 死区内保持上一次的输出。若这里清零，want 会变成中位 90°，
+     * 舵机被拉向中位、平台再次倾倒，误差变大又被拉回来，形成来回抖动。 */
+    out = s_out;
   }
 
   {

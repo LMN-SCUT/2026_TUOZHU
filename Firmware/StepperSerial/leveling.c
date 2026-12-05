@@ -48,6 +48,7 @@ static float s_prev_err = 0.0f;
 static float s_angle = 0.0f;
 static uint16_t s_seek_n = 0;
 static float s_seek_a = 0.0f;
+static uint32_t s_last_ms = 0U;
 
 static float Clampf(float v, float lo, float hi)
 {
@@ -109,6 +110,7 @@ bool Leveling_Start(void)
   s_seek_a = 0.0f;
   s_integ = 0.0f;
   s_prev_err = 0.0f;
+  s_last_ms = 0U;
   s_filt = MPU6050_ReadTilt();
   s_state = LEVELING_SEEK;
   return true;
@@ -184,8 +186,10 @@ static void SeekStep(void)
   s_seek_n++;
 }
 
-/* 闭环一步 */
-static void HoldStep(void)
+/* 闭环一步。dt 用实测时间：主循环里还要跑串口解析和 OLED 刷新，
+ * 实际周期比 20 ms 长且会抖。写死 0.02 会让微分项被放大，
+ * 一个噪声点就踢舵机一下；用实测 dt 才能保持和标定时同样的增益。 */
+static void HoldStep(float dt)
 {
   float raw;
   float err;
@@ -207,17 +211,23 @@ static void HoldStep(void)
 
   if (s_filt > CFG_DEAD_BAND || s_filt < -CFG_DEAD_BAND)
   {
-    s_integ = Clampf(s_integ + e * CFG_DT, -CFG_INTEG_MAX, CFG_INTEG_MAX);
+    s_integ = Clampf(s_integ + e * dt, -CFG_INTEG_MAX, CFG_INTEG_MAX);
     out = Clampf(CFG_KP * e + CFG_KI * s_integ +
-                 CFG_KD * (e - s_prev_err) / CFG_DT,
+                 CFG_KD * (e - s_prev_err) / dt,
                  -CFG_OUT_MAX, CFG_OUT_MAX);
     s_prev_err = e;
   }
 
   {
+    /* 速率限幅按原 20 ms 周期折算，保证不同周期下实际转速一致 */
+    float max_step = CFG_SLEW_MAX * (dt / CFG_DT);
     float want = CFG_CENTER + CFG_DIR * out;
 
-    want = Clampf(want, s_cmd - CFG_SLEW_MAX, s_cmd + CFG_SLEW_MAX);
+    if (max_step < 0.5f)
+    {
+      max_step = 0.5f;
+    }
+    want = Clampf(want, s_cmd - max_step, s_cmd + max_step);
     s_cmd = want;
     Servo_SetDeg(s_cmd);
   }
@@ -225,13 +235,35 @@ static void HoldStep(void)
 
 void Leveling_Step(void)
 {
+  uint32_t now = HAL_GetTick();
+  float dt;
+
+  if (s_last_ms == 0U)
+  {
+    s_last_ms = now;
+    return;
+  }
+
+  dt = (float)(now - s_last_ms) / 1000.0f;
+  s_last_ms = now;
+
+  /* 实测周期夹在 5~100 ms，避免异常值把 PID 算飞 */
+  if (dt < 0.005f)
+  {
+    dt = 0.005f;
+  }
+  if (dt > 0.10f)
+  {
+    dt = 0.10f;
+  }
+
   switch (s_state)
   {
     case LEVELING_SEEK:
       SeekStep();
       break;
     case LEVELING_HOLD:
-      HoldStep();
+      HoldStep(dt);
       break;
     case LEVELING_OFF:
     default:

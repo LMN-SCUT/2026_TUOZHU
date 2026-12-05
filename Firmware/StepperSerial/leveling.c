@@ -21,6 +21,10 @@
 #define CFG_FILTER_ALPHA    0.40f
 #define CFG_SLEW_MAX        2.5f
 #define CFG_DT              0.020f
+/* 闭环阶段单周期最大合理跳变（度）。超过就按坏点丢弃。
+ * 平台在保持阶段不可能 20ms 内真转 5°，而一次坏采样会被滤波放大，
+ * 推着舵机猛动，形成来回摆动。寻平阶段不做这个判断——那时平台是真在快动。 */
+#define CFG_JUMP_MAX        5.0f
 
 /* ---- 寻平 ---- */
 #define CFG_SEEK_NEAR       1.0f
@@ -38,6 +42,8 @@ static float s_angle = 0.0f;
 static uint16_t s_seek_n = 0;
 static float s_seek_a = 0.0f;
 static uint32_t s_last_ms = 0U;
+static float    s_prev_raw = 0.0f;
+static uint8_t  s_raw_valid = 0U;
 
 static float Clampf(float v, float lo, float hi)
 {
@@ -100,6 +106,7 @@ bool Leveling_Start(void)
   s_integ = 0.0f;
   s_prev_err = 0.0f;
   s_last_ms = 0U;
+  s_raw_valid = 0U;
   s_filt = MPU6050_ReadTilt();
   s_state = LEVELING_SEEK;
   return true;
@@ -186,13 +193,26 @@ static void HoldStep(float dt)
   float out = 0.0f;
 
   raw = MPU6050_ReadTilt();
-  s_angle = raw;
 
   if (MPU6050_FailCount() > 3U)
   {
     /* 传感器失效：冻结输出，保持当前位置，避免拿过期数据一直积分 */
     return;
   }
+
+  /* 单周期跳变过大按坏点丢弃，沿用上一次的值。
+   * 否则一次坏采样会被滤波放大，推着舵机猛动，形成来回摆动。 */
+  if (s_raw_valid != 0U && fabsf(raw - s_prev_raw) > CFG_JUMP_MAX)
+  {
+    raw = s_prev_raw;
+  }
+  else
+  {
+    s_prev_raw = raw;
+    s_raw_valid = 1U;
+  }
+
+  s_angle = raw;
 
   s_filt = CFG_FILTER_ALPHA * raw + (1.0f - CFG_FILTER_ALPHA) * s_filt;
   err = 0.0f - s_filt;

@@ -166,11 +166,21 @@ void OledDisplay_Process(void)
   uint16_t height_mm = 0U;
   uint16_t span_mm = 0U;
   bool target_valid;
+  static uint32_t last_refresh_ms = 0U;
+  uint32_t now_ms = HAL_GetTick();
 
   if (!oled_ready)
   {
     return;
   }
+
+  /* 限流：整屏刷新在 100 kHz I2C 下要十几毫秒，会拖慢调平控制周期。
+   * 200 ms 一刷，既看得清又不会抢占闭环时间。 */
+  if ((now_ms - last_refresh_ms) < 200U)
+  {
+    return;
+  }
+  last_refresh_ms = now_ms;
 
   target_valid = SerialControl_GetTargetPosition(&height_mm, &span_mm);
   (void)snprintf(line, sizeof(line), "MODE: %s", SerialControl_GetModeName());

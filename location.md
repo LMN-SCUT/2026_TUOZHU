@@ -28,6 +28,9 @@
 | `Firmware/StepperSerial/PROTOCOL.md` | 三轴步进串口控制协议：命令、响应、安全机制与速率换算 |
 | `Firmware/StepperSerial/stepper_serial.h` | 三轴步进串口控制（HAL 版）接口，可整段替换 CloudLadder 的 stepper_control + serial_control |
 | `Firmware/StepperSerial/stepper_serial.c` | 三轴步进串口控制（HAL 版）实现：TIM6 脉冲、速度斜坡、单轴互锁、点动、看门狗 |
+| `Firmware/StepperSerial/servo.h` / `servo.c` | S5 舵机（PB8/TIM10_CH1）HAL 驱动：50 Hz、500–2500 µs、0–180° |
+| `Firmware/StepperSerial/mpu6050.h` / `mpu6050.c` | MPU6050 HAL I2C2 驱动（与 OLED 共用总线），读加速度与倾角 |
+| `Firmware/StepperSerial/leveling.h` / `leveling.c` | 平台调平：Seek 寻平 + PI 闭环，全自动运行 |
 | `D:\stm32cubemx` | 本机 STM32CubeMX 安装位置（不在仓库中） |
 | `https://github.com/LMN-SCUT/2026_TUOZHU` | GitHub 项目仓库（本地 remote：`origin`，默认分支：`main`） |
 | `原始硬件资料/开发板资料/04_开发板硬件原理图.pdf` | OpenCTR H60 原理图，核对板载硬件连接 |

@@ -9,6 +9,8 @@
  *   - 500 ms 遥控看门狗
  */
 #include "stepper_serial.h"
+#include "leveling.h"
+#include "mpu6050.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +21,8 @@
 #define STEP_PULSE_TICKS    1U
 
 #define HEARTBEAT_ENABLE    1
+/* 调平状态每秒上报一行（调试用，正式比赛可关） */
+#define LEVEL_REPORT_ENABLE 1
 
 /* 10 kHz 中断里调用极频繁，直接写 BSRR，省掉 HAL 函数开销 */
 static inline void PinSet(GPIO_TypeDef *port, uint16_t pin)
@@ -150,6 +154,17 @@ void StepperSerial_Init(void)
   target_h_mm = 0;
   target_d_mm = 0;
   target_valid = false;
+
+  /* 调平全自动：上电回中位 -> 初始化 MPU -> 直接开始寻平+闭环 */
+  if (Leveling_Init())
+  {
+    (void)Leveling_Start();
+    SendText("LEVEL,READY\r\n");
+  }
+  else
+  {
+    SendText("LEVEL,NO_IMU\r\n");
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -737,6 +752,29 @@ void StepperSerial_Process(void)
 {
   uint32_t now = HAL_GetTick();
   static uint32_t last_hb_ms;
+  static uint32_t last_level_ms;
+  static uint32_t last_lv_ms;
+
+  /* 调平闭环：20 ms 一步，与舵机 50 Hz PWM 对齐，全自动运行 */
+  if ((now - last_level_ms) >= 20U)
+  {
+    last_level_ms = now;
+    Leveling_Step();
+  }
+
+#if LEVEL_REPORT_ENABLE
+  if ((now - last_lv_ms) >= 1000U)
+  {
+    char lv[64];
+    last_lv_ms = now;
+    (void)snprintf(lv, sizeof(lv), "LV,%d,%d,%d,%d\r\n",
+                   (int)(Leveling_GetAngle() * 10.0f),
+                   (int)(Leveling_GetServoDeg() * 10.0f),
+                   (int)Leveling_GetState(),
+                   (int)MPU6050_FailCount());
+    SendText(lv);
+  }
+#endif
 
   /* 遥控看门狗：点动进行中不打断 */
   if (stepper_mode == STEPPER_MODE_REMOTE &&

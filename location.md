@@ -5,6 +5,7 @@
 | `README.md` | 项目目的、需求边界、现状与后续开发入口 |
 | `.gitignore` | 忽略 Keil 构建产物和 CubeMX 临时生成文件 |
 | `requirements_status.md` | 从开题资料提取的需求及实施节点状态 |
+| `天际救援设计报告.docx` | 按校内赛设计报告模板编写的云梯控制系统设计报告 |
 | `hardware_interfaces.md` | 硬件器件和接线信息登记 |
 | `communication_protocols.md` | 固件通信接口约定登记 |
 | `changelog.md` | 变更与 AI 交接记录 |

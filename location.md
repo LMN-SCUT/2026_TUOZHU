@@ -6,6 +6,7 @@
 | `.gitignore` | 忽略 Keil 构建产物和 CubeMX 临时生成文件 |
 | `requirements_status.md` | 从开题资料提取的需求及实施节点状态 |
 | `天际救援设计报告.docx` | 按校内赛设计报告模板编写的云梯控制系统设计报告 |
+| `天际救援设计报告_结构与计算版.docx` | 补全九节方形套筒机构方案、R1—R7绳路及行程/推力计算的设计报告 |
 | `hardware_interfaces.md` | 硬件器件和接线信息登记 |
 | `communication_protocols.md` | 固件通信接口约定登记 |
 | `changelog.md` | 变更与 AI 交接记录 |

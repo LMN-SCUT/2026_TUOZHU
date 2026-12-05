@@ -21,15 +21,18 @@
 #define CFG_SERVO_MAX       180.0f
 #define CFG_DIR             1.0f    /* 越调越歪就改 -1 */
 
-/* ---- PID ---- */
+/* ---- PID ----
+ * 2026-12-05 方案 B（实机确认效果好）：
+ * 滤波 0.40 -> 0.25 从源头压 IMU 噪声，KD 0.02 -> 0.01（噪声环境下
+ * 不能加大 KD），KI 0.35 -> 0.28 略降。 */
 #define CFG_KP              0.35f
-#define CFG_KI              0.35f
-#define CFG_KD              0.02f
+#define CFG_KI              0.28f
+#define CFG_KD              0.01f
 #define CFG_ERR_CLAMP       15.0f
 #define CFG_OUT_MAX         80.0f
 #define CFG_INTEG_MAX       400.0f
 #define CFG_DEAD_BAND       0.5f
-#define CFG_FILTER_ALPHA    0.40f
+#define CFG_FILTER_ALPHA    0.25f
 #define CFG_SLEW_MAX        2.5f
 #define CFG_DT              0.020f
 

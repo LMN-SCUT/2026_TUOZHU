@@ -4,13 +4,24 @@
 
 #include <math.h>
 
+/*
+ * 调平：Seek 寻平 + PI 闭环
+ *
+ * 本文件逻辑与 2026-12-03 实机验证通过的 leveling_FINAL_20261203.c 保持一致：
+ *   - 固定 20 ms 控制周期
+ *   - 滤波系数 0.40，死区 0.5°，误差限幅 15°，输出限幅 80°，积分限幅 400
+ *   - 每周期舵机最大变化 2.5°
+ *   - 寻平三档速度 3.0 / 1.5 / 0.6
+ * 唯一区别：寻平改成非阻塞状态机，由 Leveling_Step() 每 20 ms 推进一步。
+ */
+
 /* ---- 舵机 ---- */
 #define CFG_CENTER          90.0f
 #define CFG_SERVO_MIN       0.0f
 #define CFG_SERVO_MAX       180.0f
 #define CFG_DIR             1.0f    /* 越调越歪就改 -1 */
 
-/* ---- PID（2026-12-03 实机验证值） ---- */
+/* ---- PID ---- */
 #define CFG_KP              0.35f
 #define CFG_KI              0.35f
 #define CFG_KD              0.02f
@@ -21,10 +32,6 @@
 #define CFG_FILTER_ALPHA    0.40f
 #define CFG_SLEW_MAX        2.5f
 #define CFG_DT              0.020f
-/* 闭环阶段单周期最大合理跳变（度）。超过就按坏点丢弃。
- * 平台在保持阶段不可能 20ms 内真转 5°，而一次坏采样会被滤波放大，
- * 推着舵机猛动，形成来回摆动。寻平阶段不做这个判断——那时平台是真在快动。 */
-#define CFG_JUMP_MAX        5.0f
 
 /* ---- 寻平 ---- */
 #define CFG_SEEK_NEAR       1.0f
@@ -41,9 +48,6 @@ static float s_prev_err = 0.0f;
 static float s_angle = 0.0f;
 static uint16_t s_seek_n = 0;
 static float s_seek_a = 0.0f;
-static uint32_t s_last_ms = 0U;
-static float    s_prev_raw = 0.0f;
-static uint8_t  s_raw_valid = 0U;
 
 static float Clampf(float v, float lo, float hi)
 {
@@ -105,8 +109,6 @@ bool Leveling_Start(void)
   s_seek_a = 0.0f;
   s_integ = 0.0f;
   s_prev_err = 0.0f;
-  s_last_ms = 0U;
-  s_raw_valid = 0U;
   s_filt = MPU6050_ReadTilt();
   s_state = LEVELING_SEEK;
   return true;
@@ -182,10 +184,8 @@ static void SeekStep(void)
   s_seek_n++;
 }
 
-/* 闭环一步。dt 用实测时间，不再假设固定 20 ms：
- * 主循环里还有 OLED 刷新，实际周期会在 20~50 ms 之间波动，
- * 写死 dt 会让积分变慢、微分抖动，表现为慢速振荡。 */
-static void HoldStep(float dt)
+/* 闭环一步 */
+static void HoldStep(void)
 {
   float raw;
   float err;
@@ -193,6 +193,7 @@ static void HoldStep(float dt)
   float out = 0.0f;
 
   raw = MPU6050_ReadTilt();
+  s_angle = raw;
 
   if (MPU6050_FailCount() > 3U)
   {
@@ -200,43 +201,23 @@ static void HoldStep(float dt)
     return;
   }
 
-  /* 单周期跳变过大按坏点丢弃，沿用上一次的值。
-   * 否则一次坏采样会被滤波放大，推着舵机猛动，形成来回摆动。 */
-  if (s_raw_valid != 0U && fabsf(raw - s_prev_raw) > CFG_JUMP_MAX)
-  {
-    raw = s_prev_raw;
-  }
-  else
-  {
-    s_prev_raw = raw;
-    s_raw_valid = 1U;
-  }
-
-  s_angle = raw;
-
   s_filt = CFG_FILTER_ALPHA * raw + (1.0f - CFG_FILTER_ALPHA) * s_filt;
   err = 0.0f - s_filt;
   e = Clampf(err, -CFG_ERR_CLAMP, CFG_ERR_CLAMP);
 
   if (s_filt > CFG_DEAD_BAND || s_filt < -CFG_DEAD_BAND)
   {
-    s_integ = Clampf(s_integ + e * dt, -CFG_INTEG_MAX, CFG_INTEG_MAX);
+    s_integ = Clampf(s_integ + e * CFG_DT, -CFG_INTEG_MAX, CFG_INTEG_MAX);
     out = Clampf(CFG_KP * e + CFG_KI * s_integ +
-                 CFG_KD * (e - s_prev_err) / dt,
+                 CFG_KD * (e - s_prev_err) / CFG_DT,
                  -CFG_OUT_MAX, CFG_OUT_MAX);
     s_prev_err = e;
   }
 
   {
-    /* 速率限幅按原 20 ms 周期折算，保证不同周期下的实际速度一致 */
-    float max_step = CFG_SLEW_MAX * (dt / CFG_DT);
     float want = CFG_CENTER + CFG_DIR * out;
 
-    if (max_step < 0.5f)
-    {
-      max_step = 0.5f;
-    }
-    want = Clampf(want, s_cmd - max_step, s_cmd + max_step);
+    want = Clampf(want, s_cmd - CFG_SLEW_MAX, s_cmd + CFG_SLEW_MAX);
     s_cmd = want;
     Servo_SetDeg(s_cmd);
   }
@@ -244,35 +225,13 @@ static void HoldStep(float dt)
 
 void Leveling_Step(void)
 {
-  uint32_t now = HAL_GetTick();
-  float dt;
-
-  if (s_last_ms == 0U)
-  {
-    s_last_ms = now;
-    return;
-  }
-
-  dt = (float)(now - s_last_ms) / 1000.0f;
-  s_last_ms = now;
-
-  /* 实测周期夹在 5~100 ms，避免异常值把 PID 算飞 */
-  if (dt < 0.005f)
-  {
-    dt = 0.005f;
-  }
-  if (dt > 0.10f)
-  {
-    dt = 0.10f;
-  }
-
   switch (s_state)
   {
     case LEVELING_SEEK:
       SeekStep();
       break;
     case LEVELING_HOLD:
-      HoldStep(dt);
+      HoldStep();
       break;
     case LEVELING_OFF:
     default:

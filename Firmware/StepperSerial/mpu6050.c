@@ -2,11 +2,25 @@
 
 #include <math.h>
 
-extern I2C_HandleTypeDef hi2c2;
+/* ------------------------------------------------------------------ */
+/* 软件 I2C：PA6 = SCL, PA7 = SDA（开漏 + 上拉）                       */
+/* 直接写 BSRR/IDR，比 HAL 函数快，16 MHz 主频下也能跑到 ~80 kHz         */
+/* ------------------------------------------------------------------ */
+#define MPU_SCL_PIN   GPIO_PIN_6
+#define MPU_SDA_PIN   GPIO_PIN_7
+#define MPU_GPIO      GPIOA
+
+/* 0.5 位延时；16 MHz 下每圈约 5 个周期，20 圈约 6 us */
+#define I2C_DELAY_LOOPS   20U
+
+#define SCL_H()   (MPU_GPIO->BSRR = (uint32_t)MPU_SCL_PIN)
+#define SCL_L()   (MPU_GPIO->BSRR = (uint32_t)MPU_SCL_PIN << 16U)
+#define SDA_H()   (MPU_GPIO->BSRR = (uint32_t)MPU_SDA_PIN)
+#define SDA_L()   (MPU_GPIO->BSRR = (uint32_t)MPU_SDA_PIN << 16U)
+#define SDA_READ() (((MPU_GPIO->IDR & MPU_SDA_PIN) != 0U) ? 1U : 0U)
 
 #define MPU_ADDR_LOW   0x68U
 #define MPU_ADDR_HIGH  0x69U
-#define MPU_I2C_TIMEOUT 100U
 
 #define MPU_SMPLRT_DIV    0x19U
 #define MPU_CONFIG        0x1AU
@@ -21,18 +35,151 @@ static float    s_tilt = 0.0f;
 static uint16_t s_fail = 0;
 static bool     s_ready = false;
 
-static bool WriteReg(uint8_t reg, uint8_t value)
+static void I2C_Delay(void)
 {
-  return HAL_I2C_Mem_Write(&hi2c2, (uint16_t)(s_addr << 1U), reg,
-                           I2C_MEMADD_SIZE_8BIT, &value, 1U,
-                           MPU_I2C_TIMEOUT) == HAL_OK;
+  volatile uint32_t i = I2C_DELAY_LOOPS;
+  while (i-- != 0U)
+  {
+  }
 }
 
-static bool ReadRegs(uint8_t reg, uint8_t *buf, uint16_t len)
+static void I2C_Start(void)
 {
-  return HAL_I2C_Mem_Read(&hi2c2, (uint16_t)(s_addr << 1U), reg,
-                          I2C_MEMADD_SIZE_8BIT, buf, len,
-                          MPU_I2C_TIMEOUT) == HAL_OK;
+  SDA_H(); I2C_Delay();
+  SCL_H(); I2C_Delay();
+  SDA_L(); I2C_Delay();
+  SCL_L(); I2C_Delay();
+}
+
+static void I2C_Stop(void)
+{
+  SDA_L(); I2C_Delay();
+  SCL_H(); I2C_Delay();
+  SDA_H(); I2C_Delay();
+}
+
+static uint8_t I2C_WaitAck(void)
+{
+  uint8_t t = 0U;
+
+  SDA_H(); I2C_Delay();
+  SCL_H(); I2C_Delay();
+  while (SDA_READ())
+  {
+    if (++t > 250U)
+    {
+      SCL_L(); I2C_Delay();
+      return 1U;
+    }
+  }
+  SCL_L(); I2C_Delay();
+  return 0U;
+}
+
+static void I2C_SendByte(uint8_t byte)
+{
+  uint8_t i;
+
+  for (i = 0U; i < 8U; i++)
+  {
+    if ((byte & 0x80U) != 0U)
+    {
+      SDA_H();
+    }
+    else
+    {
+      SDA_L();
+    }
+    byte = (uint8_t)(byte << 1U);
+    I2C_Delay();
+    SCL_H(); I2C_Delay();
+    SCL_L(); I2C_Delay();
+  }
+}
+
+static uint8_t I2C_ReadByte(uint8_t ack)
+{
+  uint8_t i;
+  uint8_t data = 0U;
+
+  SDA_H();
+  for (i = 0U; i < 8U; i++)
+  {
+    data = (uint8_t)(data << 1U);
+    I2C_Delay();
+    SCL_H(); I2C_Delay();
+    if (SDA_READ())
+    {
+      data |= 0x01U;
+    }
+    SCL_L(); I2C_Delay();
+  }
+
+  if (ack != 0U)
+  {
+    SDA_L();
+  }
+  else
+  {
+    SDA_H();
+  }
+  I2C_Delay();
+  SCL_H(); I2C_Delay();
+  SCL_L(); I2C_Delay();
+  SDA_H();
+  return data;
+}
+
+static void I2C_GpioInit(void)
+{
+  GPIO_InitTypeDef gpio = {0};
+
+  __HAL_RCC_GPIOA_CLK_ENABLE();
+
+  gpio.Pin = MPU_SCL_PIN | MPU_SDA_PIN;
+  gpio.Mode = GPIO_MODE_OUTPUT_OD;
+  gpio.Pull = GPIO_PULLUP;
+  gpio.Speed = GPIO_SPEED_FREQ_HIGH;
+  HAL_GPIO_Init(MPU_GPIO, &gpio);
+
+  SCL_H();
+  SDA_H();
+}
+
+static bool WriteReg(uint8_t reg, uint8_t value)
+{
+  I2C_Start();
+  I2C_SendByte((uint8_t)(s_addr << 1U));
+  if (I2C_WaitAck()) { I2C_Stop(); return false; }
+  I2C_SendByte(reg);
+  if (I2C_WaitAck()) { I2C_Stop(); return false; }
+  I2C_SendByte(value);
+  if (I2C_WaitAck()) { I2C_Stop(); return false; }
+  I2C_Stop();
+  return true;
+}
+
+static bool ReadRegs(uint8_t reg, uint8_t *buf, uint8_t len)
+{
+  uint8_t i;
+
+  I2C_Start();
+  I2C_SendByte((uint8_t)(s_addr << 1U));
+  if (I2C_WaitAck()) { I2C_Stop(); return false; }
+  I2C_SendByte(reg);
+  if (I2C_WaitAck()) { I2C_Stop(); return false; }
+
+  I2C_Start();
+  I2C_SendByte((uint8_t)((s_addr << 1U) | 0x01U));
+  if (I2C_WaitAck()) { I2C_Stop(); return false; }
+
+  for (i = 0U; i < len; i++)
+  {
+    buf[i] = I2C_ReadByte((i == (uint8_t)(len - 1U)) ? 0U : 1U);
+  }
+
+  I2C_Stop();
+  return true;
 }
 
 static bool ProbeAt(uint8_t addr, uint8_t *id)
@@ -61,6 +208,9 @@ bool MPU6050_Init(uint8_t *whoami)
   s_ready = false;
   s_fail = 0U;
   s_tilt = 0.0f;
+
+  I2C_GpioInit();
+  HAL_Delay(50U);
 
   if (!ProbeAt(MPU_ADDR_LOW, &id) && !ProbeAt(MPU_ADDR_HIGH, &id))
   {

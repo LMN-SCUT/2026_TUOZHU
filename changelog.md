@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-05 / MPU6050 改到 PA6/PB7 软件 I2C（解决调平振荡）
+- Changed: `mpu6050.c` 从 HAL 硬件 I2C2（PB10/PB11）改为**软件 I2C（SCL=PA6，SDA=PA7）**，GPIO 开漏+上拉、直接写 BSRR/IDR，延时 20 圈（16 MHz 下约 80 kHz）。`hardware_interfaces.md` 同步更新引脚与共用总线说明。
+- Decision: 实机调平时出现"能调平但振荡、收敛慢"。根因是 MPU6050 与 OLED 共用 I2C2，OLED 刷屏（100 kHz 下数毫秒）会打断姿态采样，使控制周期在 20–50 ms 间抖动，而 PID 的 dt 按 20 ms 固定计算，积分变慢、微分抖动。改到独立总线的 PA6/PA7，与 2026-12-03 验证通过的调平版本硬件路径完全一致；同时不占用 I2C2，OLED 独占。
+- Verification: `mpu6050.c` 单独编译 0 error 0 warning。待烧录实测振荡是否消除。
+- Status/follow-up: 若仍有振荡，下一步把 PID 的 dt 改为实测时间，并把控制节拍放到定时器里。
+
 ## 2026-12-05 / 调平功能移植到 HAL（全自动）
 - Changed: 新增 `Firmware/StepperSerial/servo.c/.h`（S5 舵机 PB8/TIM10_CH1，50 Hz、500–2500 µs、0–180°）、`mpu6050.c/.h`（HAL 硬件 I2C2 PB10/PB11，与 OLED 共用总线，探测 0x68/0x69 且不校验 WHO_AM_I，兼容克隆片）、`leveling.c/.h`（Seek 寻平 + PI 闭环）。`stepper_serial.c` 在初始化时自动启动调平，并在主循环里每 20 ms 推进一次。
 - Decision: **调平全自动运行，不设启动命令**：上电舵机回中位 → 初始化 MPU6050 → 寻平 → 直接进入闭环保持。控制参数沿用 2026-12-03 实机验证值（KP 0.35 / KI 0.35 / KD 0.02 / 误差限幅 15 / 输出限幅 80 / 积分限幅 400 / 死区 0.5 / 滤波 0.40 / 速率限幅 2.5 / 周期 20 ms，寻平 3.0-1.5-0.6 三档）。原版的阻塞式寻平改成非阻塞状态机，避免卡住串口收发。

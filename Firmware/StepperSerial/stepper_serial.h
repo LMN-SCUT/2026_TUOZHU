@@ -19,12 +19,14 @@
 #define STEPPER_AXIS_EXTENSION  2U
 #define STEPPER_AXIS_REEL       3U
 
-/* 协议接受 ±1000，实际执行削到这个值 */
-#define STEPPER_RATE_SAFE_MAX   300
+/* 协议接受 ±5000，实际执行削到这个值。
+ * 上限由脉冲生成方式决定：一个脉冲占 2 个 tick，10 kHz -> 5000 步/秒。
+ * 8 细分下 5000 步/秒 ≈ 187 转/分；3 转/秒 = 4800 步/秒，正好在范围内。 */
+#define STEPPER_RATE_SAFE_MAX   5000
 /* 点动自检速度（步/秒） */
 #define STEPPER_JOG_RATE        100
-/* 加速度（步/秒²） */
-#define STEPPER_ACCEL           1500
+/* 加速度（步/秒²）：0->4800 约需 0.24 秒 */
+#define STEPPER_ACCEL           20000
 /* REMOTE 模式下多久收不到 CTRL 就自动停车（毫秒） */
 #define STEPPER_TIMEOUT_MS      500U
 /* 单帧最大长度 */

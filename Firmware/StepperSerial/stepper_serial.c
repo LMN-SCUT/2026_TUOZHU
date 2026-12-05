@@ -20,6 +20,17 @@
 
 #define HEARTBEAT_ENABLE    1
 
+/* 10 kHz 中断里调用极频繁，直接写 BSRR，省掉 HAL 函数开销 */
+static inline void PinSet(GPIO_TypeDef *port, uint16_t pin)
+{
+  port->BSRR = (uint32_t)pin;
+}
+
+static inline void PinReset(GPIO_TypeDef *port, uint16_t pin)
+{
+  port->BSRR = (uint32_t)pin << 16U;
+}
+
 typedef struct
 {
   GPIO_TypeDef *step_port;
@@ -335,7 +346,7 @@ void StepperSerial_Tick10kHz(void)
       axis->pulse_ticks_remaining--;
       if (axis->pulse_ticks_remaining == 0U)
       {
-        HAL_GPIO_WritePin(axis->step_port, axis->step_pin, GPIO_PIN_RESET);
+        PinReset(axis->step_port, axis->step_pin);
       }
     }
 
@@ -368,8 +379,14 @@ void StepperSerial_Tick10kHz(void)
       continue;
     }
 
-    HAL_GPIO_WritePin(axis->dir_port, axis->dir_pin,
-                      (speed > 0) ? GPIO_PIN_SET : GPIO_PIN_RESET);
+    if (speed > 0)
+    {
+      PinSet(axis->dir_port, axis->dir_pin);
+    }
+    else
+    {
+      PinReset(axis->dir_port, axis->dir_pin);
+    }
 
     magnitude = (speed > 0) ? speed : -speed;
     axis->frac += magnitude;
@@ -380,7 +397,7 @@ void StepperSerial_Tick10kHz(void)
 
       axis->pos += (speed > 0) ? 1 : -1;
 
-      HAL_GPIO_WritePin(axis->step_port, axis->step_pin, GPIO_PIN_SET);
+      PinSet(axis->step_port, axis->step_pin);
       axis->pulse_ticks_remaining = STEP_PULSE_TICKS;
 
       if (axis->jog_left != 0)
@@ -532,7 +549,9 @@ static void HandleCtrl(char **f, uint8_t n)
     return;
   }
 
-  if (v1 > 1000 || v1 < -1000 || v2 > 1000 || v2 < -1000 || v3 > 1000 || v3 < -1000)
+  if (v1 > STEPPER_RATE_SAFE_MAX || v1 < -STEPPER_RATE_SAFE_MAX ||
+      v2 > STEPPER_RATE_SAFE_MAX || v2 < -STEPPER_RATE_SAFE_MAX ||
+      v3 > STEPPER_RATE_SAFE_MAX || v3 < -STEPPER_RATE_SAFE_MAX)
   {
     (void)snprintf(reply, sizeof(reply), "NACK,%ld,RANGE\r\n", seq);
     SendText(reply);

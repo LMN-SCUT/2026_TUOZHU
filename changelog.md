@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-05 / 步进转速提升到 3 转/秒
+- Changed: `Firmware/StepperSerial/stepper_serial.h` 速度上限 300 → **5000 步/秒**，加速度 1500 → **20000 步/秒²**；`stepper_serial.c` 的 `CTRL` 范围检查同步放宽到 ±5000，TIM6 中断内的 GPIO 操作由 `HAL_GPIO_WritePin` 改为直接写 `BSRR`（减少中断开销）。`hardware_interfaces.md` 新增「步进电机绕组接法」章节，记录 0.5 N·m 与 0.7 N·m 两种电机/线材的实测相通关系与接线表。
+- Decision: 5000 步/秒是当前脉冲生成方式（1 脉冲占 2 个 tick @10 kHz）的物理上限；8 细分下 5000 步/秒 ≈ 187 转/分，3 转/秒 = 4800 步/秒正好落在范围内，因此本轮不改细分、不改定时器频率。若后续仍需提速，再考虑降低细分或提高 TIM6 频率。
+- Verification: `stepper_serial.c` 用工程同款 ARMCC 5 单独编译 0 error 0 warning；待烧录实测 3 转/秒能稳定运行。
+- Status/follow-up: 高转速下 12 V 供电扭矩衰减明显，需实机逐步加档确认不丢步的速度上限。
+
 ## 2026-12-04 / 线控分支合并进 main（PR #3）
 - Changed: 通过 PR #3 把 `feature/wired-manual-serial-control`（19 个提交）与 `stepper-serial-control`（协议文档 + HAL 版步进移植）合并进 main，合并提交 `fa64289`。main 自此包含 HAL 三轴线控、OLED 显示、状态指示、Python 键盘遥控、TB6600 资料、三轴步进串口协议与 HAL 版参考实现。
 - Decision: 线控分支才是当前主线，main 此前落后 19 个提交；本次一次性对齐，避免后续在过期基线上开发。**后续统一从 `develop` 分支开发，不再直接向 main 提交。**

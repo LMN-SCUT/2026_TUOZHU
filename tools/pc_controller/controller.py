@@ -297,11 +297,11 @@ def parse_args() -> argparse.Namespace:
         description="Hold keyboard keys to jog the three Cloud Ladder stepper axes."
     )
     parser.add_argument("port", help="serial port, for example COM7")
-    parser.add_argument("--elevation-rate", type=positive_rate, default=100,
+    parser.add_argument("--elevation-rate", type=positive_rate, default=3200,
                         help="仰角 jog speed in steps/s (default: 100)")
-    parser.add_argument("--extension-rate", type=positive_rate, default=100,
+    parser.add_argument("--extension-rate", type=positive_rate, default=3200,
                         help="伸缩 jog speed in steps/s (default: 100)")
-    parser.add_argument("--reel-rate", type=positive_rate, default=100,
+    parser.add_argument("--reel-rate", type=positive_rate, default=3200,
                         help="收线 jog speed in steps/s (default: 100)")
     return parser.parse_args()
 

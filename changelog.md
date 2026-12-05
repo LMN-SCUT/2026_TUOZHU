@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-05 / 调平 PID 改用实测周期
+- Changed: `leveling.c` 的闭环每步使用实测 dt（`HAL_GetTick` 差值，夹在 5~100 ms），替代原先写死的 0.02 s；速率限幅按 `dt/0.02` 折算，保证不同周期下实际转速一致。
+- Decision: 改到 PA6/PA7 独立总线后，调平已能收敛，但稳态在 ±3° 左右慢速游走（对比验证版的 ±0.5°）。日志里出现 1 秒内倾角跳变 7° 的现象，说明采样时刻与舵机动作未对齐；主循环还要跑 OLED 刷新，周期在 20~50 ms 波动，而 PID 仍按固定 20 ms 计算，导致积分偏慢、微分抖动。
+- Verification: `leveling.c` 单独编译 0 warning；整链编译 0 Error 0 Warning，Code=18418。待烧录复测稳态精度。
+- Status/follow-up: 若仍不够稳，下一步把控制节拍搬到固定定时器里，彻底消除周期抖动。
+
 ## 2026-12-05 / MPU6050 改到 PA6/PB7 软件 I2C（解决调平振荡）
 - Changed: `mpu6050.c` 从 HAL 硬件 I2C2（PB10/PB11）改为**软件 I2C（SCL=PA6，SDA=PA7）**，GPIO 开漏+上拉、直接写 BSRR/IDR，延时 20 圈（16 MHz 下约 80 kHz）。`hardware_interfaces.md` 同步更新引脚与共用总线说明。
 - Decision: 实机调平时出现"能调平但振荡、收敛慢"。根因是 MPU6050 与 OLED 共用 I2C2，OLED 刷屏（100 kHz 下数毫秒）会打断姿态采样，使控制周期在 20–50 ms 间抖动，而 PID 的 dt 按 20 ms 固定计算，积分变慢、微分抖动。改到独立总线的 PA6/PA7，与 2026-12-03 验证通过的调平版本硬件路径完全一致；同时不占用 I2C2，OLED 独占。

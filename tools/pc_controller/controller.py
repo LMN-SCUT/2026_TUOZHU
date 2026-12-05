@@ -23,7 +23,9 @@ except ImportError as exc:  # pragma: no cover - depends on the host environment
 BAUD_RATE = 115200
 CONTROL_PERIOD_S = 0.100
 POLL_PERIOD_S = 0.010
-RATE_LIMIT_STEPS_S = 1000
+RATE_LIMIT_STEPS_S = 5000
+RATE_STEP = 500
+RATE_MIN = 100
 
 VK_ESCAPE = 0x1B
 VK_F2 = 0x71
@@ -35,9 +37,13 @@ VK_A = 0x41
 VK_D = 0x44
 VK_S = 0x53
 VK_W = 0x57
+VK_PLUS = 0xBB        # 主键盘 =
+VK_MINUS = 0xBD       # 主键盘 -
+VK_ADD = 0x6B         # 小键盘 +
+VK_SUBTRACT = 0x6D    # 小键盘 -
 
 CONTROL_KEYS = (VK_UP, VK_DOWN, VK_W, VK_S, VK_A, VK_D)
-POLLED_KEYS = CONTROL_KEYS + (VK_SPACE, VK_R)
+POLLED_KEYS = CONTROL_KEYS + (VK_SPACE, VK_R, VK_PLUS, VK_MINUS, VK_ADD, VK_SUBTRACT)
 
 
 @lru_cache(maxsize=None)
@@ -316,18 +322,28 @@ def run() -> int:
     space_stop_latched = False
     idle_paused = False
     idle_jog_warning_shown = False
+    prev_rate_up = False
+    prev_rate_down = False
 
     print(f"Opening {args.port} at {BAUD_RATE} 8N1...")
     print("Hold ↑/↓: 仰角 | W/S: 伸缩 | D/A: 收线 | Space: stop all")
     print("F2: set/change OLED target H/D | Esc: stop and wait | R: resume remote")
-    print("Rates (+/- steps/s): elevation={}, extension={}, reel={}".format(*rates))
+    print("+/-: raise/lower speed by {} steps/s (max {})".format(RATE_STEP, RATE_LIMIT_STEPS_S))
+    print("Rates (steps/s): elevation={}, extension={}, reel={}".format(*rates))
     print("Keys are active only while this terminal is focused. Physical directions need calibration.")
     print("Release all jog keys once to arm the keyboard controls.")
 
     try:
         with serial.Serial(args.port, BAUD_RATE, timeout=0.05, write_timeout=0.5) as port:
+            # OpenCTR H60 的 DTR 接在串口自动 ISP 电路上：
+            # pyserial 默认会把 DTR 拉高，等于把芯片按进 bootloader。
+            try:
+                port.dtr = False
+                port.rts = False
+            except Exception:
+                pass
             # Allow boards that reset on serial-port open to finish booting.
-            time.sleep(0.8)
+            time.sleep(1.0)
             port.reset_input_buffer()
             reader = threading.Thread(
                 target=read_serial_lines,
@@ -337,9 +353,20 @@ def run() -> int:
             reader.start()
 
             try:
-                if not send_and_wait(port, rx_queue, "MODE,IDLE", "ACK,MODE,IDLE"):
-                    raise serial.SerialException("No ACK received for initial MODE,IDLE.")
-                if not send_and_wait(port, rx_queue, "MODE,REMOTE", "ACK,MODE,REMOTE"):
+                # 等待 MCU 进入运行状态。用户中途按 RESET 也能接上。
+                print("Waiting for the MCU... (press the board RESET button if it stays silent)")
+                wait_deadline = time.monotonic() + 90.0
+                alive = False
+                while time.monotonic() < wait_deadline:
+                    if send_and_wait(port, rx_queue, "MODE,IDLE", "ACK,MODE,IDLE", timeout_s=1.0):
+                        alive = True
+                        break
+                if not alive:
+                    raise serial.SerialException(
+                        "No ACK from the board. Check 12V power, then press RESET and try again."
+                    )
+                print("MCU is alive.")
+                if not send_mode_with_retry(port, rx_queue, "REMOTE", attempts=5):
                     raise serial.SerialException("No ACK received for initial MODE,REMOTE.")
 
                 next_control_at = time.monotonic()
@@ -347,6 +374,17 @@ def run() -> int:
                     focused = console_is_foreground(terminal_process_ids)
                     keys_down = {key for key in POLLED_KEYS if key_is_down(key)}
                     space_stop_latched = update_space_stop_latch(space_stop_latched, keys_down)
+
+                    rate_up = (VK_PLUS in keys_down) or (VK_ADD in keys_down)
+                    rate_down = (VK_MINUS in keys_down) or (VK_SUBTRACT in keys_down)
+                    if focused and rate_up and not prev_rate_up:
+                        rates = tuple(min(RATE_LIMIT_STEPS_S, r + RATE_STEP) for r in rates)
+                        print("Rates (steps/s): elevation={}, extension={}, reel={}".format(*rates))
+                    if focused and rate_down and not prev_rate_down:
+                        rates = tuple(max(RATE_MIN, r - RATE_STEP) for r in rates)
+                        print("Rates (steps/s): elevation={}, extension={}, reel={}".format(*rates))
+                    prev_rate_up = rate_up
+                    prev_rate_down = rate_down
 
                     if focused and idle_paused and key_is_down(VK_R):
                         if send_mode_with_retry(port, rx_queue, "REMOTE"):
@@ -491,4 +529,15 @@ def run() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(run())
+    import os
+    import traceback
+
+    try:
+        _exit_code = run()
+    except BaseException:
+        # 崩溃时把完整堆栈写到脚本同目录，便于排查
+        _log_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "controller_error.log")
+        with open(_log_path, "w", encoding="utf-8") as _fh:
+            traceback.print_exc(file=_fh)
+        raise
+    raise SystemExit(_exit_code)

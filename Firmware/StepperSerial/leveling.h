@@ -32,6 +32,9 @@ void Leveling_Stop(void);
 void Leveling_Step(void);
 
 LevelingState_t Leveling_GetState(void);
+
+/* 调试用：取走自上次调用以来 Leveling_Step 的实际执行次数 */
+uint16_t Leveling_TakeStepCount(void);
 float Leveling_GetAngle(void);      /* 当前倾角（度） */
 float Leveling_GetServoDeg(void);   /* 当前舵机指令（度） */
 

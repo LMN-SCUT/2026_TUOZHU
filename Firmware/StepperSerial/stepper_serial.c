@@ -768,11 +768,12 @@ void StepperSerial_Process(void)
   {
     char lv[64];
     last_lv_ms = now;
-    (void)snprintf(lv, sizeof(lv), "LV,%d,%d,%d,%d\r\n",
+    (void)snprintf(lv, sizeof(lv), "LV,%d,%d,%d,%d,%d\r\n",
                    (int)(Leveling_GetAngle() * 10.0f),
                    (int)(Leveling_GetServoDeg() * 10.0f),
                    (int)Leveling_GetState(),
-                   (int)MPU6050_FailCount());
+                   (int)MPU6050_FailCount(),
+                   (int)Leveling_TakeStepCount());
     SendText(lv);
   }
 #endif

@@ -28,9 +28,7 @@
 #define CFG_ERR_CLAMP       15.0f
 #define CFG_OUT_MAX         80.0f
 #define CFG_INTEG_MAX       400.0f
-/* 死区 1.0°：平台静态噪声约 ±0.55°，死区 0.5° 时会在边界反复进出，
- * 舵机每秒被改几次，看起来在抖。设到 1.0° 让它在死区内稳定保持。 */
-#define CFG_DEAD_BAND       1.0f
+#define CFG_DEAD_BAND       0.5f
 #define CFG_FILTER_ALPHA    0.40f
 #define CFG_SLEW_MAX        2.5f
 #define CFG_DT              0.020f
@@ -247,10 +245,22 @@ static void HoldStep(float dt)
   }
 }
 
+static volatile uint16_t s_step_count = 0U;
+
+/* 调试用：取走自上次调用以来的实际执行次数，用来确认控制频率 */
+uint16_t Leveling_TakeStepCount(void)
+{
+  uint16_t v = s_step_count;
+  s_step_count = 0U;
+  return v;
+}
+
 void Leveling_Step(void)
 {
   uint32_t now = HAL_GetTick();
   float dt;
+
+  s_step_count++;
 
   if (s_last_ms == 0U)
   {

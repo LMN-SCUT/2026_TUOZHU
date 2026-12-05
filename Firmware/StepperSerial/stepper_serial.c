@@ -128,7 +128,8 @@ void StepperSerial_Init(void)
 
   __HAL_RCC_TIM6_CLK_ENABLE();
   htim6.Instance = TIM6;
-  htim6.Init.Prescaler = 15U;
+  /* APB1=42 MHz -> TIM6 时钟 84 MHz；/84 = 1 MHz，Period 99 -> 10 kHz */
+  htim6.Init.Prescaler = 83U;
   htim6.Init.CounterMode = TIM_COUNTERMODE_UP;
   htim6.Init.Period = 99U;
   htim6.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;

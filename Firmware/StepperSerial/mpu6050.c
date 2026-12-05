@@ -10,8 +10,9 @@
 #define MPU_SDA_PIN   GPIO_PIN_7
 #define MPU_GPIO      GPIOA
 
-/* 0.5 位延时；16 MHz 下每圈约 5 个周期，20 圈约 6 us */
-#define I2C_DELAY_LOOPS   20U
+/* 半步延时；168 MHz 下 120 圈约 4 us，SCL 约 100 kHz。
+ * 这个值和已实机验证的调平版本一致——主频改到 168 MHz 后必须用这个数。 */
+#define I2C_DELAY_LOOPS   120U
 
 #define SCL_H()   (MPU_GPIO->BSRR = (uint32_t)MPU_SCL_PIN)
 #define SCL_L()   (MPU_GPIO->BSRR = (uint32_t)MPU_SCL_PIN << 16U)
@@ -130,6 +131,23 @@ static uint8_t I2C_ReadByte(uint8_t ack)
   return data;
 }
 
+/* 总线恢复：从机若在上一次传输中途被复位，会一直把 SDA 拉低，
+ * 之后所有通信都失败。发 9 个时钟再补一个 STOP，把它放出来。 */
+static void I2C_BusRecover(void)
+{
+  uint8_t i;
+
+  SDA_H();
+  for (i = 0U; i < 9U; i++)
+  {
+    SCL_L(); I2C_Delay();
+    SCL_H(); I2C_Delay();
+  }
+  SDA_L(); I2C_Delay();
+  SCL_H(); I2C_Delay();
+  SDA_H(); I2C_Delay();
+}
+
 static void I2C_GpioInit(void)
 {
   GPIO_InitTypeDef gpio = {0};
@@ -144,6 +162,8 @@ static void I2C_GpioInit(void)
 
   SCL_H();
   SDA_H();
+
+  I2C_BusRecover();
 }
 
 static bool WriteReg(uint8_t reg, uint8_t value)

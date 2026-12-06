@@ -84,7 +84,7 @@ MODE,IDLE\n
 
 ## I²C 在线扫描诊断
 
-在集成 `StepperSerial`、MPU6050 调平与 OLED 的固件中，通过 USART2（115200、8N1）发送 `I2C_SCAN\n`。先关闭电脑键盘遥控程序，避免它在扫描后自动恢复遥控。固件停止步进输出并切到 `IDLE`，再分别扫描 MPU 软件 I²C（PA6/PA7）与 OLED I²C2（PB10/PB11）。每条总线扫描标准 7 位地址 `0x08–0x77`，共 112 个地址；两条总线正常时合计探测 224 次。结果中的 `TESTED` 为实际探测数，`COUNT` 为 ACK 设备数，`LINES=HH` 表示 SCL/SDA 均为空闲高电平；逐个命中的地址以 `I2C_DEVICE` 行列出。扫描在主循环执行以保持定时中断运行。扫描结束保持 `IDLE`，需要手动发送 `MODE,REMOTE` 恢复遥控。
+在 `Firmware/StepperSerial/test.uvprojx` 诊断测试工程中，通过 USART2（115200、8N1）发送 `I2C_SCAN\n`。此测试镜像禁用上电调平与舵机启动，并拒绝 `REMOTE`、`CTRL`、`VISION` 和 `TEST`，仅用于总线扫描；扫描前仍会进入 `IDLE`。固件分别扫描 MPU 软件 I²C（PA6/PA7）与 OLED I²C2（PB10/PB11）。每条总线扫描标准 7 位地址 `0x08–0x77`，共 112 个地址；两条总线正常时合计探测 224 次。结果中的 `TESTED` 为实际探测数，`COUNT` 为 ACK 设备数，`LINES=HH` 表示 SCL/SDA 均为空闲高电平；逐个命中的地址以 `I2C_DEVICE` 行列出。扫描在主循环执行以保持定时中断运行。扫描结束保持 `IDLE`。
 
 预期梯端 MPU 地址为 `0x68`（AD0 接地；也扫描 `0x69`），OLED 地址为 `0x3C`。地址 ACK 只确认设备在总线上响应，不等同于 MPU 数据寄存器和角度读取正常。
 

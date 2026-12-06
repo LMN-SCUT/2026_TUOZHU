@@ -9,9 +9,11 @@
  *   - 500 ms 遥控看门狗
  */
 #include "stepper_serial.h"
+#if !defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
 #include "leveling.h"
-#include "mpu6050.h"
 #include "oled_display.h"
+#endif
+#include "mpu6050.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -63,9 +65,11 @@ static StepperAxis_t axes[STEPPER_AXIS_COUNT] = {
 
 static volatile StepperMode_t stepper_mode = STEPPER_MODE_IDLE;
 static volatile uint32_t last_ctrl_ms;
+#if !defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
 static volatile uint16_t last_seq;
 static volatile bool seq_valid;
 static char last_reply[32];
+#endif
 
 static char line_buf[STEPPER_LINE_MAX];
 static uint8_t line_len;
@@ -156,13 +160,19 @@ void StepperSerial_Init(void)
   line_len = 0U;
   stepper_mode = STEPPER_MODE_IDLE;
   last_ctrl_ms = HAL_GetTick();
+#if !defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
   last_seq = 0U;
   seq_valid = false;
   last_reply[0] = '\0';
+#endif
   target_h_mm = 0;
   target_d_mm = 0;
   target_valid = false;
 
+  /* Diagnostic test builds keep the actuator inactive while scanning the buses. */
+#if defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
+  SendText("LEVEL,DISABLED\r\n");
+#else
   /* 调平全自动：上电回中位 -> 初始化 MPU -> 直接开始寻平+闭环 */
   if (Leveling_Init())
   {
@@ -173,6 +183,7 @@ void StepperSerial_Init(void)
   {
     SendText("LEVEL,NO_IMU\r\n");
   }
+#endif
 }
 
 /* ------------------------------------------------------------------ */
@@ -511,6 +522,13 @@ static void HandleMode(char **f, uint8_t n)
     SendText("NACK,MODE,BAD_FORMAT\r\n");
     return;
   }
+#if defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
+  if (strcmp(f[1], "REMOTE") == 0 || strcmp(f[1], "VISION") == 0)
+  {
+    SendText("NACK,MODE,I2C_SCAN_ONLY\r\n");
+    return;
+  }
+#endif
   if (i2c_scan_active && strcmp(f[1], "IDLE") != 0)
   {
     SendText("NACK,MODE,I2C_SCAN_BUSY\r\n");
@@ -541,6 +559,11 @@ static void HandleMode(char **f, uint8_t n)
 
 static void HandleCtrl(char **f, uint8_t n)
 {
+#if defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
+  (void)f;
+  (void)n;
+  SendText("NACK,CTRL,I2C_SCAN_ONLY\r\n");
+#else
   long seq;
   long v1, v2, v3;
   char reply[32];
@@ -606,10 +629,16 @@ static void HandleCtrl(char **f, uint8_t n)
   (void)snprintf(reply, sizeof(reply), "ACK,%ld,REMOTE\r\n", seq);
   (void)snprintf(last_reply, sizeof(last_reply), "%s", reply);
   SendText(reply);
+#endif
 }
 
 static void HandleTest(char **f, uint8_t n)
 {
+#if defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
+  (void)f;
+  (void)n;
+  SendText("NACK,TEST,I2C_SCAN_ONLY\r\n");
+#else
   long seq, axis, steps;
   char reply[32];
 
@@ -639,6 +668,7 @@ static void HandleTest(char **f, uint8_t n)
 
   (void)snprintf(reply, sizeof(reply), "ACK,%ld,JOG\r\n", seq);
   SendText(reply);
+#endif
 }
 
 static void HandleStop(char **f, uint8_t n)
@@ -847,14 +877,17 @@ void StepperSerial_Process(void)
 {
   uint32_t now = HAL_GetTick();
   static uint32_t last_hb_ms;
+#if !defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
   static uint32_t last_level_ms;
   static uint32_t last_lv_ms;
+#endif
 
   if (i2c_scan_requested)
   {
     RunI2cScan();
   }
 
+#if !defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
   /* 调平闭环：20 ms 一步，与舵机 50 Hz PWM 对齐，全自动运行 */
   if ((now - last_level_ms) >= 20U)
   {
@@ -879,6 +912,7 @@ void StepperSerial_Process(void)
                    (int)Leveling_TakeStepCount());
     SendText(lv);
   }
+#endif
 #endif
 
   /* 遥控看门狗：点动进行中不打断 */

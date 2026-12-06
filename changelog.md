@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-06 / 补齐并构建 I²C 诊断测试工程
+- Changed: 完整配置 `Firmware/StepperSerial/test.uvprojx`，加入 HAL/CMSIS、启动文件、MPU/I²C 扫描、OLED 与串口入口；新增 `test_main.c` 并将旧 OLED 状态读取接口桥接到 StepperSerial。定义 `STEPPER_SERIAL_I2C_SCAN_ONLY`，测试镜像禁用调平与舵机启动并拒绝运动命令；Keil 对象文件和用户工作区状态加入忽略规则。
+- Decision: 扫描测试镜像不驱动步进电机或舵机，保留 OLED 初始化和 USART2/I²C2；真实调平功能仍由正常固件使用。
+- Verification: 使用 `D:\keil 5\UV4\UV4.exe` 构建 `test.uvprojx`，0 错误、0 警告，生成 `Objects/test.axf` 与 `Objects/test.hex`。未烧录，未取得硬件扫描地址。
+- Status/follow-up: 将 `test.hex` 烧录后关闭电脑遥控程序，通过 USART2 发送 `I2C_SCAN`；把串口结果反馈以确认 MPU 和 OLED 实际地址。
+
 ## 2026-12-06 / 增加双 I²C 总线在线扫描诊断
 - Changed: `Firmware/StepperSerial/stepper_serial.c` 增加串口命令 `I2C_SCAN`；分别扫描 PA6/PA7 软件 I²C 和 PB10/PB11 硬件 I²C2 的 0x08–0x77 地址，报告线路电平、检查数量和 ACK 地址；扫描前停止电机并进入 IDLE。MPU 扫描不先做总线恢复，以保留卡线状态供诊断。
 - Decision: 两条总线分开扫描，每条最多探测 112 个标准 7 位地址，共 224 次；仅返回 ACK 地址，不将应答等同为传感器数据有效。

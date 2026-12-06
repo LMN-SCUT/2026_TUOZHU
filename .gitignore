@@ -5,6 +5,13 @@ Firmware/CloudLadder/MDK-ARM/*.uvguix.*
 Firmware/CloudLadder/MDK-ARM/build.log
 Firmware/CloudLadder/MDK-ARM/*.lst
 
+# StepperSerial I2C diagnostic Keil build outputs and user workspace state
+Firmware/StepperSerial/Objects/
+Firmware/StepperSerial/Listings/
+Firmware/StepperSerial/test.uvoptx
+Firmware/StepperSerial/test.uvguix.*
+Firmware/StepperSerial/test-build.log
+
 # STM32CubeMX transient generation files
 Firmware/CloudLadder/MXTmpFiles/
 

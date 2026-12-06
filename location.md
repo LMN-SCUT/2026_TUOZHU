@@ -33,6 +33,8 @@
 | `Firmware/StepperSerial/PROTOCOL.md` | 三轴步进串口控制协议：命令、响应、安全机制与速率换算 |
 | `Firmware/StepperSerial/stepper_serial.h` | 三轴步进串口控制（HAL 版）接口，可整段替换 CloudLadder 的 stepper_control + serial_control |
 | `Firmware/StepperSerial/stepper_serial.c` | 三轴串口控制（HAL 版）：TIM6、速度斜坡、点动、看门狗及 `I2C_SCAN` 命令 |
+| `Firmware/StepperSerial/test.uvprojx` | Keil I²C 诊断测试工程；禁用电机/舵机动作，只用于扫描 MPU 与 OLED 总线 |
+| `Firmware/StepperSerial/test_main.c` | 诊断固件入口：初始化 USART2/I²C2，接收 `I2C_SCAN` 并运行控制处理循环 |
 | `Firmware/StepperSerial/servo.h` / `servo.c` | S5 舵机（PB8/TIM10_CH1）HAL 驱动：50 Hz、500–2500 µs、0–180° |
 | `Firmware/StepperSerial/mpu6050.h` / `mpu6050.c` | MPU6050 PA6/PA7 软件 I²C 驱动、加速度读取和无恢复扫描接口 |
 | `Firmware/StepperSerial/leveling.h` / `leveling.c` | 平台调平：Seek 寻平 + PI 闭环，全自动运行 |

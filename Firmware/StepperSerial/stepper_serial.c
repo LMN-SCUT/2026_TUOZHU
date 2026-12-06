@@ -52,6 +52,7 @@ typedef struct
 } StepperAxis_t;
 
 extern UART_HandleTypeDef huart2;
+extern I2C_HandleTypeDef hi2c2;
 
 TIM_HandleTypeDef htim6;
 
@@ -72,6 +73,8 @@ static uint8_t line_len;
 static int32_t target_h_mm;
 static int32_t target_d_mm;
 static bool target_valid;
+static volatile bool i2c_scan_requested;
+static volatile bool i2c_scan_active;
 
 /* ------------------------------------------------------------------ */
 /* UART 发送                                                          */
@@ -113,6 +116,9 @@ static void StepPinsInit(void)
 void StepperSerial_Init(void)
 {
   uint8_t i;
+
+  i2c_scan_requested = false;
+  i2c_scan_active = false;
 
   for (i = 0U; i < STEPPER_AXIS_COUNT; i++)
   {
@@ -505,6 +511,11 @@ static void HandleMode(char **f, uint8_t n)
     SendText("NACK,MODE,BAD_FORMAT\r\n");
     return;
   }
+  if (i2c_scan_active && strcmp(f[1], "IDLE") != 0)
+  {
+    SendText("NACK,MODE,I2C_SCAN_BUSY\r\n");
+    return;
+  }
 
   if (strcmp(f[1], "IDLE") == 0)
   {
@@ -537,6 +548,11 @@ static void HandleCtrl(char **f, uint8_t n)
   if (n != 5U)
   {
     SendText("NACK,CTRL,BAD_FORMAT\r\n");
+    return;
+  }
+  if (i2c_scan_active)
+  {
+    SendText("NACK,CTRL,I2C_SCAN_BUSY\r\n");
     return;
   }
   if (!ParseLong(f[1], &seq))
@@ -596,6 +612,12 @@ static void HandleTest(char **f, uint8_t n)
 {
   long seq, axis, steps;
   char reply[32];
+
+  if (i2c_scan_active)
+  {
+    SendText("NACK,TEST,I2C_SCAN_BUSY\r\n");
+    return;
+  }
 
   if (n != 4U ||
       !ParseLong(f[1], &seq) ||
@@ -679,6 +701,73 @@ static void HandleTarget(char **f, uint8_t n)
   SendText(reply);
 }
 
+static void HandleI2cScan(uint8_t n)
+{
+  if (n != 1U)
+  {
+    SendText("NACK,I2C_SCAN,BAD_FORMAT\r\n");
+    return;
+  }
+  if (i2c_scan_requested || i2c_scan_active)
+  {
+    SendText("NACK,I2C_SCAN,BUSY\r\n");
+    return;
+  }
+
+  SetMode(STEPPER_MODE_IDLE);
+  i2c_scan_requested = true;
+  i2c_scan_active = true;
+  SendText("ACK,I2C_SCAN,IDLE\r\n");
+}
+
+static void SendI2cScanResult(const char *bus_name,
+                              const MPU6050_I2CScanResult_t *result)
+{
+  char response[96];
+  uint8_t index;
+
+  (void)snprintf(response, sizeof(response),
+                 "I2C_RESULT,%s,TESTED=%u,COUNT=%u,LINES=%c%c\r\n",
+                 bus_name,
+                 (unsigned int)result->checked,
+                 (unsigned int)result->count,
+                 result->scl_high ? 'H' : 'L',
+                 result->sda_high ? 'H' : 'L');
+  SendText(response);
+
+  for (index = 0U; index < result->count; index++)
+  {
+    (void)snprintf(response, sizeof(response), "I2C_DEVICE,%s,0x%02X\r\n",
+                   bus_name, (unsigned int)result->addresses[index]);
+    SendText(response);
+  }
+}
+
+static void RunI2cScan(void)
+{
+  MPU6050_I2CScanResult_t mpu_result = {0};
+  MPU6050_I2CScanResult_t oled_result = {0};
+  uint16_t address;
+
+  i2c_scan_requested = false;
+  MPU6050_ScanBus(&mpu_result);
+  SendI2cScanResult("MPU_PA6_PA7", &mpu_result);
+
+  oled_result.scl_high = (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_10) == GPIO_PIN_SET);
+  oled_result.sda_high = (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_11) == GPIO_PIN_SET);
+  for (address = 0x08U; address <= 0x77U; address++)
+  {
+    oled_result.checked++;
+    if (HAL_I2C_IsDeviceReady(&hi2c2, (uint16_t)(address << 1U), 1U, 2U) == HAL_OK)
+    {
+      oled_result.addresses[oled_result.count++] = (uint8_t)address;
+    }
+  }
+  SendI2cScanResult("OLED_I2C2_PB10_PB11", &oled_result);
+  SendText("I2C_SCAN,DONE\r\n");
+  i2c_scan_active = false;
+}
+
 static void DispatchLine(char *line)
 {
   char *fields[6];
@@ -713,6 +802,10 @@ static void DispatchLine(char *line)
   else if (strcmp(fields[0], "TARGET") == 0)
   {
     HandleTarget(fields, n);
+  }
+  else if (strcmp(fields[0], "I2C_SCAN") == 0)
+  {
+    HandleI2cScan(n);
   }
   else
   {
@@ -756,6 +849,11 @@ void StepperSerial_Process(void)
   static uint32_t last_hb_ms;
   static uint32_t last_level_ms;
   static uint32_t last_lv_ms;
+
+  if (i2c_scan_requested)
+  {
+    RunI2cScan();
+  }
 
   /* 调平闭环：20 ms 一步，与舵机 50 Hz PWM 对齐，全自动运行 */
   if ((now - last_level_ms) >= 20U)

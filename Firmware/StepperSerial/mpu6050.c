@@ -19,6 +19,7 @@
 #define SDA_H()   (MPU_GPIO->BSRR = (uint32_t)MPU_SDA_PIN)
 #define SDA_L()   (MPU_GPIO->BSRR = (uint32_t)MPU_SDA_PIN << 16U)
 #define SDA_READ() (((MPU_GPIO->IDR & MPU_SDA_PIN) != 0U) ? 1U : 0U)
+#define SCL_READ() (((MPU_GPIO->IDR & MPU_SCL_PIN) != 0U) ? 1U : 0U)
 
 #define MPU_ADDR_LOW   0x68U
 #define MPU_ADDR_HIGH  0x69U
@@ -148,7 +149,7 @@ static void I2C_BusRecover(void)
   SDA_H(); I2C_Delay();
 }
 
-static void I2C_GpioInit(void)
+static void I2C_GpioConfigure(void)
 {
   GPIO_InitTypeDef gpio = {0};
 
@@ -162,7 +163,11 @@ static void I2C_GpioInit(void)
 
   SCL_H();
   SDA_H();
+}
 
+static void I2C_GpioInit(void)
+{
+  I2C_GpioConfigure();
   I2C_BusRecover();
 }
 
@@ -200,6 +205,47 @@ static bool ReadRegs(uint8_t reg, uint8_t *buf, uint8_t len)
 
   I2C_Stop();
   return true;
+}
+
+void MPU6050_ScanBus(MPU6050_I2CScanResult_t *result)
+{
+  uint16_t address;
+
+  if (result == NULL)
+  {
+    return;
+  }
+
+  result->checked = 0U;
+  result->count = 0U;
+  result->scl_high = false;
+  result->sda_high = false;
+
+  I2C_GpioConfigure();
+  I2C_Delay();
+  SCL_H();
+  SDA_H();
+  I2C_Delay();
+  result->scl_high = (SCL_READ() != 0U);
+  result->sda_high = (SDA_READ() != 0U);
+  if (!result->scl_high || !result->sda_high)
+  {
+    return;
+  }
+
+  for (address = 0x08U; address <= 0x77U; address++)
+  {
+    uint8_t acknowledged;
+    result->checked++;
+    I2C_Start();
+    I2C_SendByte((uint8_t)(address << 1U));
+    acknowledged = (uint8_t)(I2C_WaitAck() == 0U);
+    I2C_Stop();
+    if (acknowledged != 0U)
+    {
+      result->addresses[result->count++] = (uint8_t)address;
+    }
+  }
 }
 
 static bool ProbeAt(uint8_t addr, uint8_t *id)

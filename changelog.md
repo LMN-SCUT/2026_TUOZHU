@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-06 / 增加双 I²C 总线在线扫描诊断
+- Changed: `Firmware/StepperSerial/stepper_serial.c` 增加串口命令 `I2C_SCAN`；分别扫描 PA6/PA7 软件 I²C 和 PB10/PB11 硬件 I²C2 的 0x08–0x77 地址，报告线路电平、检查数量和 ACK 地址；扫描前停止电机并进入 IDLE。MPU 扫描不先做总线恢复，以保留卡线状态供诊断。
+- Decision: 两条总线分开扫描，每条最多探测 112 个标准 7 位地址，共 224 次；仅返回 ACK 地址，不将应答等同为传感器数据有效。
+- Verification: 源码通过主机 GCC 语法检查（CMSIS 头文件有主机指针宽度告警）；Keil/ARM 目标构建和板上扫描待执行，未观察到硬件扫描结果。
+- Status/follow-up: 烧录后通过串口以 115200 8N1 发送 `I2C_SCAN`；将回传的 `I2C_RESULT` / `I2C_DEVICE` 发回以判断 MPU 与 OLED 是否在线。
+
 ## 2026-12-06 / 倾角显示到 OLED
 - Changed: `stepper_serial.c` 在每 20 ms 的调平步进后调用 `OledDisplay_SetTiltTenths()`，把 `Leveling_GetAngle()` 换算成 0.1° 单位送到 OLED 的 TILT 行；传感器连续失败（`MPU6050_FailCount() > 3`）时传 `valid=false`。
 - Decision: OLED 屏上本来就有 `TILT: x.x DEG` 这一行和对应的 setter，只是从没有人调用它（之前没有 IMU 代码）。直接复用，不新增界面、不改 `oled_display.c` 的任何逻辑。

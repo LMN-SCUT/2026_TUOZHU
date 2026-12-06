@@ -36,7 +36,7 @@
 | `Firmware/StepperSerial/test.uvprojx` | Keil I²C 诊断测试工程；禁用电机/舵机动作，只用于扫描 MPU 与 OLED 总线 |
 | `Firmware/StepperSerial/test_main.c` | 诊断固件入口：初始化 USART2/I²C2，接收 `I2C_SCAN` 并运行控制处理循环 |
 | `Firmware/StepperSerial/servo.h` / `servo.c` | S5 舵机（PB8/TIM10_CH1）HAL 驱动：50 Hz、500–2500 µs、0–180° |
-| `Firmware/StepperSerial/mpu6050.h` / `mpu6050.c` | MPU6050 PA6/PA7 软件 I²C 驱动、加速度读取和无恢复扫描接口 |
+| `Firmware/StepperSerial/mpu6050.h` / `mpu6050.c` | MPU6050 HAL 硬件 I²C2（PB10/PB11）驱动、加速度读取与倾角计算 |
 | `Firmware/StepperSerial/leveling.h` / `leveling.c` | 平台调平：Seek 寻平 + PI 闭环，全自动运行 |
 | `D:\stm32cubemx` | 本机 STM32CubeMX 安装位置（不在仓库中） |
 | `https://github.com/LMN-SCUT/2026_TUOZHU` | GitHub 项目仓库（本地 remote：`origin`，默认分支：`main`） |

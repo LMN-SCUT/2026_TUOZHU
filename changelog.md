@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-06 / MPU6050 与 OLED 改用共用硬件 I²C2
+- Changed: `I2C_SCAN` 诊断仅扫描硬件 I²C2（PB10/PB11），检查 0x08–0x77 共 112 个地址；MPU6050 寄存器读写改用 HAL `hi2c2`，与 OLED 共用总线。同步修正硬件接口、协议和位置记录。
+- Decision: OLED 预期地址为 0x3C，MPU6050 由 AD0 决定为 0x68/0x69；扫描只报告总线 ACK，不判定数据寄存器或调平状态。
+- Verification: 使用 Keil 5 重建 `Firmware/StepperSerial/test.uvprojx`，0 错误、0 警告；正式调平应用与开发板上的 MPU 数据读取尚未验证。
+- Status/follow-up: 先烧录 I²C 诊断 `test.hex` 检查 PB10/PB11 的响应地址；确认后再烧录完整调平固件测量角度。
+
 ## 2026-12-06 / 补齐并构建 I²C 诊断测试工程
 - Changed: 完整配置 `Firmware/StepperSerial/test.uvprojx`，加入 HAL/CMSIS、启动文件、MPU/I²C 扫描、OLED 与串口入口；新增 `test_main.c` 并将旧 OLED 状态读取接口桥接到 StepperSerial。定义 `STEPPER_SERIAL_I2C_SCAN_ONLY`，测试镜像禁用调平与舵机启动并拒绝运动命令；Keil 对象文件和用户工作区状态加入忽略规则。
 - Decision: 扫描测试镜像不驱动步进电机或舵机，保留 OLED 初始化和 USART2/I²C2；真实调平功能仍由正常固件使用。

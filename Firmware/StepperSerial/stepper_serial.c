@@ -26,6 +26,16 @@
 #define HEARTBEAT_ENABLE    1
 /* 调平状态每秒上报一行（调试用，正式比赛可关） */
 #define LEVEL_REPORT_ENABLE 1
+#define I2C_SCAN_ADDRESS_COUNT 112U
+
+typedef struct
+{
+  uint16_t checked;
+  uint8_t count;
+  uint8_t addresses[I2C_SCAN_ADDRESS_COUNT];
+  bool scl_high;
+  bool sda_high;
+} I2cScanResult_t;
 
 /* 10 kHz 中断里调用极频繁，直接写 BSRR，省掉 HAL 函数开销 */
 static inline void PinSet(GPIO_TypeDef *port, uint16_t pin)
@@ -751,7 +761,7 @@ static void HandleI2cScan(uint8_t n)
 }
 
 static void SendI2cScanResult(const char *bus_name,
-                              const MPU6050_I2CScanResult_t *result)
+                              const I2cScanResult_t *result)
 {
   char response[96];
   uint8_t index;
@@ -775,25 +785,22 @@ static void SendI2cScanResult(const char *bus_name,
 
 static void RunI2cScan(void)
 {
-  MPU6050_I2CScanResult_t mpu_result = {0};
-  MPU6050_I2CScanResult_t oled_result = {0};
+  I2cScanResult_t result = {0};
   uint16_t address;
 
   i2c_scan_requested = false;
-  MPU6050_ScanBus(&mpu_result);
-  SendI2cScanResult("MPU_PA6_PA7", &mpu_result);
 
-  oled_result.scl_high = (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_10) == GPIO_PIN_SET);
-  oled_result.sda_high = (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_11) == GPIO_PIN_SET);
+  result.scl_high = (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_10) == GPIO_PIN_SET);
+  result.sda_high = (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_11) == GPIO_PIN_SET);
   for (address = 0x08U; address <= 0x77U; address++)
   {
-    oled_result.checked++;
+    result.checked++;
     if (HAL_I2C_IsDeviceReady(&hi2c2, (uint16_t)(address << 1U), 1U, 2U) == HAL_OK)
     {
-      oled_result.addresses[oled_result.count++] = (uint8_t)address;
+      result.addresses[result.count++] = (uint8_t)address;
     }
   }
-  SendI2cScanResult("OLED_I2C2_PB10_PB11", &oled_result);
+  SendI2cScanResult("I2C2_PB10_PB11", &result);
   SendText("I2C_SCAN,DONE\r\n");
   i2c_scan_active = false;
 }

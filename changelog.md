@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-06 / I²C 诊断加入卡线总线恢复
+- Changed: 测试固件在每次 `I2C_SCAN` / `IMU_READ` 前重置 HAL I²C2；若 SDA 被从机拉低，临时切成开漏 GPIO 最多发 9 个时钟并补 STOP，再恢复 I²C2。恢复时报告实际 AF 模式下 PB10/PB11 电平。
+- Decision: 扫描测试中 HAL 错误可能让句柄或从机停在 BUSY 状态；独立恢复后再读，避免连续试读只重复同一超时。PB10/PB11 无 MCU 内部上拉，硬件须提供外部上拉。
+- Verification: Keil 5 构建 `test.uvprojx`，0 错误、0 警告；未烧录，恢复是否能释放实际传感器仍待上板验证。
+- Status/follow-up: 烧录新 `test.hex` 后复测 `IMU_READ`；若 `I2C_RECOVERY` 后线路仍为 `HL`，检查 SDA 被拉低原因；若 AF 模式静态线路不为 `HH`，确认外部上拉和布线。
+
 ## 2026-12-06 / 扩展 MPU6050 间歇读取诊断
 - Changed: `IMU_READ` 在初始化成功后连续输出 5 组加速度/倾角数据；初始化失败时报告最后失败寄存器、HAL 状态和 I²C 错误码，再对 WHO_AM_I 做 10 次重读并统计有效值、0x00/0xFF 次数及 HAL 错误码。每次试读前重新初始化 MCU 的 I²C2，并报告线路空闲电平。
 - Decision: 保持诊断固件不启用调平、舵机或电机动作；在重复读取间清除 HAL 外设状态，以区分外设状态锁定与持续的总线/传感器故障。

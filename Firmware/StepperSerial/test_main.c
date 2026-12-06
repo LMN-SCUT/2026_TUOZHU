@@ -22,6 +22,9 @@
 #include "serial_control.h"
 #include "stepper_serial.h"
 
+#include <stdio.h>
+#include <string.h>
+
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 
@@ -206,11 +209,58 @@ static void MX_I2C2_Init(void)
 /* Recover the HAL handle after a failed diagnostic transaction. */
 void I2C_Diagnostic_ReinitBus(void)
 {
+  GPIO_InitTypeDef gpio = {0};
+  GPIO_PinState scl_state;
+  GPIO_PinState sda_state;
+  uint8_t pulses = 0U;
+  char report[64];
+
   if (HAL_I2C_DeInit(&hi2c2) != HAL_OK)
   {
     Error_Handler();
   }
+
+  /* I2C2 is single-master here. Release a slave-held SDA with up to 9 clocks. */
+  __HAL_RCC_GPIOB_CLK_ENABLE();
+  gpio.Pin = GPIO_PIN_10 | GPIO_PIN_11;
+  gpio.Mode = GPIO_MODE_OUTPUT_OD;
+  gpio.Pull = GPIO_PULLUP;
+  gpio.Speed = GPIO_SPEED_FREQ_HIGH;
+  HAL_GPIO_Init(GPIOB, &gpio);
+  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_10 | GPIO_PIN_11, GPIO_PIN_SET);
+  HAL_Delay(1U);
+
+  while (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_11) == GPIO_PIN_RESET && pulses < 9U)
+  {
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_10, GPIO_PIN_RESET);
+    HAL_Delay(1U);
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_10, GPIO_PIN_SET);
+    HAL_Delay(1U);
+    pulses++;
+  }
+
+  /* Complete a STOP after releasing SDA, including the persistently-low case. */
+  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_11, GPIO_PIN_RESET);
+  HAL_Delay(1U);
+  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_10, GPIO_PIN_SET);
+  HAL_Delay(1U);
+  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_11, GPIO_PIN_SET);
+  HAL_Delay(1U);
+
   MX_I2C2_Init();
+  /* Read with I2C2's real AF configuration (no MCU-internal pull-ups). */
+  scl_state = HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_10);
+  sda_state = HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_11);
+
+  if (pulses > 0U || scl_state == GPIO_PIN_RESET || sda_state == GPIO_PIN_RESET)
+  {
+    (void)snprintf(report, sizeof(report), "I2C_RECOVERY,PULSES=%u,LINES=%c%c\r\n",
+                   (unsigned int)pulses,
+                   scl_state == GPIO_PIN_SET ? 'H' : 'L',
+                   sda_state == GPIO_PIN_SET ? 'H' : 'L');
+    (void)HAL_UART_Transmit(&huart2, (uint8_t *)report,
+                            (uint16_t)strlen(report), 100U);
+  }
 }
 
 /**

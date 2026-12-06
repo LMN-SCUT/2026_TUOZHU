@@ -20,16 +20,29 @@ static uint8_t  s_addr = MPU_ADDR_LOW;
 static float    s_tilt = 0.0f;
 static uint16_t s_fail = 0;
 static bool     s_ready = false;
+static MPU6050_I2cError_t s_i2c_error;
+
+static void RecordI2cError(uint8_t reg, HAL_StatusTypeDef status)
+{
+  if (status != HAL_OK)
+  {
+    s_i2c_error.reg = reg;
+    s_i2c_error.hal_status = (uint8_t)status;
+    s_i2c_error.hal_error = hi2c2.ErrorCode;
+  }
+}
 
 static bool WriteReg(uint8_t reg, uint8_t value)
 {
-  return HAL_I2C_Mem_Write(&hi2c2,
-                           (uint16_t)(s_addr << 1U),
-                           reg,
-                           I2C_MEMADD_SIZE_8BIT,
-                           &value,
-                           1U,
-                           50U) == HAL_OK;
+  HAL_StatusTypeDef status = HAL_I2C_Mem_Write(&hi2c2,
+                                               (uint16_t)(s_addr << 1U),
+                                               reg,
+                                               I2C_MEMADD_SIZE_8BIT,
+                                               &value,
+                                               1U,
+                                               50U);
+  RecordI2cError(reg, status);
+  return status == HAL_OK;
 }
 
 static bool ReadRegs(uint8_t reg, uint8_t *buf, uint8_t len)
@@ -39,13 +52,15 @@ static bool ReadRegs(uint8_t reg, uint8_t *buf, uint8_t len)
     return false;
   }
 
-  return HAL_I2C_Mem_Read(&hi2c2,
-                          (uint16_t)(s_addr << 1U),
-                          reg,
-                          I2C_MEMADD_SIZE_8BIT,
-                          buf,
-                          len,
-                          50U) == HAL_OK;
+  HAL_StatusTypeDef status = HAL_I2C_Mem_Read(&hi2c2,
+                                              (uint16_t)(s_addr << 1U),
+                                              reg,
+                                              I2C_MEMADD_SIZE_8BIT,
+                                              buf,
+                                              len,
+                                              50U);
+  RecordI2cError(reg, status);
+  return status == HAL_OK;
 }
 
 static bool ProbeAt(uint8_t addr, uint8_t *id)
@@ -74,6 +89,9 @@ bool MPU6050_Init(uint8_t *whoami)
   s_ready = false;
   s_fail = 0U;
   s_tilt = 0.0f;
+  s_i2c_error.reg = 0U;
+  s_i2c_error.hal_status = (uint8_t)HAL_OK;
+  s_i2c_error.hal_error = HAL_I2C_ERROR_NONE;
 
   HAL_Delay(50U);
 
@@ -157,4 +175,12 @@ float MPU6050_ReadTilt(void)
 uint16_t MPU6050_FailCount(void)
 {
   return s_fail;
+}
+
+void MPU6050_GetLastI2cError(MPU6050_I2cError_t *error)
+{
+  if (error != NULL)
+  {
+    *error = s_i2c_error;
+  }
 }

@@ -834,46 +834,127 @@ static void HandleImuRead(uint8_t n)
   SendText("ACK,IMU_READ,IDLE\r\n");
 }
 
+static void ReportWhoAmIReadStability(void)
+{
+  uint8_t sample;
+  uint8_t value;
+  uint8_t ok_count = 0U;
+  uint8_t id_74_count = 0U;
+  uint8_t id_68_count = 0U;
+  uint8_t id_00_count = 0U;
+  uint8_t id_ff_count = 0U;
+  uint8_t other_count = 0U;
+  uint32_t error_or = 0U;
+  char response[144];
+
+  for (sample = 0U; sample < 10U; sample++)
+  {
+    value = 0xFFU;
+    if (HAL_I2C_Mem_Read(&hi2c2,
+                         (uint16_t)(0x68U << 1U),
+                         0x75U,
+                         I2C_MEMADD_SIZE_8BIT,
+                         &value,
+                         1U,
+                         20U) == HAL_OK)
+    {
+      ok_count++;
+      if (value == 0x74U)
+      {
+        id_74_count++;
+      }
+      else if (value == 0x68U)
+      {
+        id_68_count++;
+      }
+      else if (value == 0x00U)
+      {
+        id_00_count++;
+      }
+      else if (value == 0xFFU)
+      {
+        id_ff_count++;
+      }
+      else
+      {
+        other_count++;
+      }
+    }
+    error_or |= hi2c2.ErrorCode;
+    HAL_Delay(10U);
+  }
+
+  (void)snprintf(response, sizeof(response),
+                 "IMU_PROBE,ADDR=0x68,HAL_OK=%u/10,ID_74=%u,ID_68=%u,ID_00=%u,ID_FF=%u,OTHER=%u,ERR_OR=0x%08lX\r\n",
+                 (unsigned int)ok_count,
+                 (unsigned int)id_74_count,
+                 (unsigned int)id_68_count,
+                 (unsigned int)id_00_count,
+                 (unsigned int)id_ff_count,
+                 (unsigned int)other_count,
+                 (unsigned long)error_or);
+  SendText(response);
+}
+
 static void RunImuRead(void)
 {
   uint8_t whoami = 0U;
+  uint8_t sample;
+  MPU6050_I2cError_t i2c_error = {0};
   float ax, ay, az, tilt;
-  char response[112];
+  char response[128];
 
   imu_read_requested = false;
   if (!MPU6050_Init(&whoami))
   {
+    MPU6050_GetLastI2cError(&i2c_error);
     (void)snprintf(response, sizeof(response),
-                   "IMU_RESULT,INIT_FAIL,WHO_AM_I=0x%02X\r\n",
-                   (unsigned int)whoami);
+                   "IMU_RESULT,INIT_FAIL,WHO_AM_I=0x%02X,REG=0x%02X,HAL=%u,ERR=0x%08lX\r\n",
+                   (unsigned int)whoami,
+                   (unsigned int)i2c_error.reg,
+                   (unsigned int)i2c_error.hal_status,
+                   (unsigned long)i2c_error.hal_error);
     SendText(response);
+    ReportWhoAmIReadStability();
     return;
   }
 
-  if (!MPU6050_ReadAccel(&ax, &ay, &az))
+  for (sample = 0U; sample < 5U; sample++)
   {
-    SendText("IMU_RESULT,ACCEL_READ_FAIL\r\n");
-    return;
-  }
+    if (!MPU6050_ReadAccel(&ax, &ay, &az))
+    {
+      (void)snprintf(response, sizeof(response),
+                     "IMU_SAMPLE_FAIL,%u,ACCEL,I2C_ERROR=0x%08lX\r\n",
+                     (unsigned int)(sample + 1U),
+                     (unsigned long)hi2c2.ErrorCode);
+      SendText(response);
+      continue;
+    }
 
-  tilt = MPU6050_ReadTilt();
-  if (MPU6050_FailCount() != 0U)
-  {
+    tilt = MPU6050_ReadTilt();
+    if (MPU6050_FailCount() != 0U)
+    {
+      (void)snprintf(response, sizeof(response),
+                     "IMU_SAMPLE_FAIL,%u,TILT,FAIL=%u,I2C_ERROR=0x%08lX\r\n",
+                     (unsigned int)(sample + 1U),
+                     (unsigned int)MPU6050_FailCount(),
+                     (unsigned long)hi2c2.ErrorCode);
+      SendText(response);
+      continue;
+    }
+
     (void)snprintf(response, sizeof(response),
-                   "IMU_RESULT,TILT_READ_FAIL,FAIL=%u\r\n",
-                   (unsigned int)MPU6050_FailCount());
+                   "IMU_DATA,%u,WHO_AM_I=0x%02X,AX_MG=%ld,AY_MG=%ld,AZ_MG=%ld,TILT_X10=%ld,FAIL=0\r\n",
+                   (unsigned int)(sample + 1U),
+                   (unsigned int)whoami,
+                   (long)(ax * 1000.0f),
+                   (long)(ay * 1000.0f),
+                   (long)(az * 1000.0f),
+                   (long)(tilt * 10.0f));
     SendText(response);
-    return;
+    HAL_Delay(100U);
   }
-
-  (void)snprintf(response, sizeof(response),
-                 "IMU_DATA,WHO_AM_I=0x%02X,AX_MG=%ld,AY_MG=%ld,AZ_MG=%ld,TILT_X10=%ld,FAIL=0\r\n",
-                 (unsigned int)whoami,
-                 (long)(ax * 1000.0f),
-                 (long)(ay * 1000.0f),
-                 (long)(az * 1000.0f),
-                 (long)(tilt * 10.0f));
-  SendText(response);
+  SendText("IMU_RESULT,SAMPLES_DONE\r\n");
 }
 #endif
 

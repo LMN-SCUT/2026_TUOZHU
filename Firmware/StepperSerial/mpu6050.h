@@ -13,6 +13,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+typedef struct
+{
+  uint8_t reg;
+  uint8_t hal_status;
+  uint32_t hal_error;
+} MPU6050_I2cError_t;
+
 /* 探测并初始化。成功返回 true，*whoami 带回 WHO_AM_I 原始值。 */
 bool MPU6050_Init(uint8_t *whoami);
 
@@ -24,5 +31,8 @@ float MPU6050_ReadTilt(void);
 
 /* 连续失败次数，用于故障保护 */
 uint16_t MPU6050_FailCount(void);
+
+/* Last failed HAL I2C register transaction; zeroed at MPU6050_Init(). */
+void MPU6050_GetLastI2cError(MPU6050_I2cError_t *error);
 
 #endif

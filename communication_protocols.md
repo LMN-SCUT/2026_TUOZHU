@@ -88,6 +88,8 @@ MODE,IDLE\n
 
 预期梯端 MPU 地址为 `0x68`（AD0 接地；也扫描 `0x69`），OLED 地址为 `0x3C`。地址 ACK 只确认设备在总线上响应，不等同于 MPU 数据寄存器和角度读取正常。
 
+地址扫描发现 MPU 后，可发送 `IMU_READ\n` 做一次寄存器初始化及加速度/倾角读取。成功响应 `IMU_DATA,WHO_AM_I=...,AX_MG=...,AY_MG=...,AZ_MG=...,TILT_X10=...,FAIL=0`；失败时按阶段返回 `IMU_RESULT,INIT_FAIL,...`、`IMU_RESULT,ACCEL_READ_FAIL` 或 `IMU_RESULT,TILT_READ_FAIL,...`。此测试命令只读传感器，不启动调平执行器。
+
 ## K230 视觉接口（后续）
 
 未来 K230 视觉接口计划使用 UART4（PC10/PC11），但当前 CubeMX 与固件尚未配置或初始化该接口。未来 `VISION` 模式下由 K230 提供自主伸缩目标；就绪、目标值、更新率、有效期、失联和错误帧须另行定义。当前 `VISION` 模式保持所有电机停止，不代表视觉自动动作已实现。

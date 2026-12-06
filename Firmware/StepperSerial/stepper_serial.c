@@ -89,6 +89,9 @@ static int32_t target_d_mm;
 static bool target_valid;
 static volatile bool i2c_scan_requested;
 static volatile bool i2c_scan_active;
+#if defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
+static volatile bool imu_read_requested;
+#endif
 
 /* ------------------------------------------------------------------ */
 /* UART 发送                                                          */
@@ -133,6 +136,9 @@ void StepperSerial_Init(void)
 
   i2c_scan_requested = false;
   i2c_scan_active = false;
+#if defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
+  imu_read_requested = false;
+#endif
 
   for (i = 0U; i < STEPPER_AXIS_COUNT; i++)
   {
@@ -748,7 +754,11 @@ static void HandleI2cScan(uint8_t n)
     SendText("NACK,I2C_SCAN,BAD_FORMAT\r\n");
     return;
   }
-  if (i2c_scan_requested || i2c_scan_active)
+  if (i2c_scan_requested || i2c_scan_active
+#if defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
+      || imu_read_requested
+#endif
+     )
   {
     SendText("NACK,I2C_SCAN,BUSY\r\n");
     return;
@@ -805,6 +815,68 @@ static void RunI2cScan(void)
   i2c_scan_active = false;
 }
 
+#if defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
+static void HandleImuRead(uint8_t n)
+{
+  if (n != 1U)
+  {
+    SendText("NACK,IMU_READ,BAD_FORMAT\r\n");
+    return;
+  }
+  if (i2c_scan_requested || i2c_scan_active || imu_read_requested)
+  {
+    SendText("NACK,IMU_READ,BUSY\r\n");
+    return;
+  }
+
+  SetMode(STEPPER_MODE_IDLE);
+  imu_read_requested = true;
+  SendText("ACK,IMU_READ,IDLE\r\n");
+}
+
+static void RunImuRead(void)
+{
+  uint8_t whoami = 0U;
+  float ax, ay, az, tilt;
+  char response[112];
+
+  imu_read_requested = false;
+  if (!MPU6050_Init(&whoami))
+  {
+    (void)snprintf(response, sizeof(response),
+                   "IMU_RESULT,INIT_FAIL,WHO_AM_I=0x%02X\r\n",
+                   (unsigned int)whoami);
+    SendText(response);
+    return;
+  }
+
+  if (!MPU6050_ReadAccel(&ax, &ay, &az))
+  {
+    SendText("IMU_RESULT,ACCEL_READ_FAIL\r\n");
+    return;
+  }
+
+  tilt = MPU6050_ReadTilt();
+  if (MPU6050_FailCount() != 0U)
+  {
+    (void)snprintf(response, sizeof(response),
+                   "IMU_RESULT,TILT_READ_FAIL,FAIL=%u\r\n",
+                   (unsigned int)MPU6050_FailCount());
+    SendText(response);
+    return;
+  }
+
+  (void)snprintf(response, sizeof(response),
+                 "IMU_DATA,WHO_AM_I=0x%02X,AX_MG=%ld,AY_MG=%ld,AZ_MG=%ld,TILT_X10=%ld,FAIL=0\r\n",
+                 (unsigned int)whoami,
+                 (long)(ax * 1000.0f),
+                 (long)(ay * 1000.0f),
+                 (long)(az * 1000.0f),
+                 (long)(tilt * 10.0f));
+  SendText(response);
+}
+#endif
+
 static void DispatchLine(char *line)
 {
   char *fields[6];
@@ -844,6 +916,12 @@ static void DispatchLine(char *line)
   {
     HandleI2cScan(n);
   }
+#if defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
+  else if (strcmp(fields[0], "IMU_READ") == 0)
+  {
+    HandleImuRead(n);
+  }
+#endif
   else
   {
     SendText("NACK,FRAME,UNKNOWN_CMD\r\n");
@@ -893,6 +971,12 @@ void StepperSerial_Process(void)
   {
     RunI2cScan();
   }
+#if defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
+  if (imu_read_requested)
+  {
+    RunImuRead();
+  }
+#endif
 
 #if !defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
   /* 调平闭环：20 ms 一步，与舵机 50 Hz PWM 对齐，全自动运行 */

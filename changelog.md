@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-06 / 增加 MPU6050 单次数据读取测试命令
+- Changed: I²C 诊断固件增加 `IMU_READ`，在主循环中初始化 MPU6050 并读取 WHO_AM_I、三轴加速度和倾角；以整数单位返回数据和失败状态，不启动调平、舵机或电机。
+- Decision: 用真实寄存器读取区分“地址 ACK”与“数据可读”，测试仍限定在 I²C 诊断镜像。
+- Verification: Keil 5 重建 `test.uvprojx`，0 错误、0 警告；未烧录，尚无板上 `IMU_DATA` 结果。
+- Status/follow-up: 烧录新的 `Objects/test.hex` 后发送 `IMU_READ`，根据 WHO_AM_I、轴数据和失败状态确认传感器数据链路。
+
 ## 2026-12-06 / MPU6050 与 OLED 改用共用硬件 I²C2
 - Changed: `I2C_SCAN` 诊断仅扫描硬件 I²C2（PB10/PB11），检查 0x08–0x77 共 112 个地址；MPU6050 寄存器读写改用 HAL `hi2c2`，与 OLED 共用总线。同步修正硬件接口、协议和位置记录。
 - Decision: OLED 预期地址为 0x3C，MPU6050 由 AD0 决定为 0x68/0x69；扫描只报告总线 ACK，不判定数据寄存器或调平状态。

@@ -91,6 +91,7 @@ static volatile bool i2c_scan_requested;
 static volatile bool i2c_scan_active;
 #if defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
 static volatile bool imu_read_requested;
+extern void I2C_Diagnostic_ReinitBus(void);
 #endif
 
 /* ------------------------------------------------------------------ */
@@ -799,6 +800,9 @@ static void RunI2cScan(void)
   uint16_t address;
 
   i2c_scan_requested = false;
+#if defined(STEPPER_SERIAL_I2C_SCAN_ONLY)
+  I2C_Diagnostic_ReinitBus();
+#endif
 
   result.scl_high = (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_10) == GPIO_PIN_SET);
   result.sda_high = (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_11) == GPIO_PIN_SET);
@@ -849,6 +853,7 @@ static void ReportWhoAmIReadStability(void)
 
   for (sample = 0U; sample < 10U; sample++)
   {
+    I2C_Diagnostic_ReinitBus();
     value = 0xFFU;
     if (HAL_I2C_Mem_Read(&hi2c2,
                          (uint16_t)(0x68U << 1U),
@@ -905,6 +910,11 @@ static void RunImuRead(void)
   char response[128];
 
   imu_read_requested = false;
+  I2C_Diagnostic_ReinitBus();
+  (void)snprintf(response, sizeof(response), "IMU_BUS,LINES=%c%c\r\n",
+                 HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_10) == GPIO_PIN_SET ? 'H' : 'L',
+                 HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_11) == GPIO_PIN_SET ? 'H' : 'L');
+  SendText(response);
   if (!MPU6050_Init(&whoami))
   {
     MPU6050_GetLastI2cError(&i2c_error);

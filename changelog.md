@@ -1,8 +1,8 @@
 # Changelog
 
 ## 2026-12-06 / 扩展 MPU6050 间歇读取诊断
-- Changed: `IMU_READ` 在初始化成功后连续输出 5 组加速度/倾角数据；初始化失败时报告最后失败寄存器、HAL 状态和 I²C 错误码，再对 WHO_AM_I 做 10 次重读并统计有效值、0x00/0xFF 次数及 HAL 错误码。
-- Decision: 保持诊断固件不启用调平、舵机或电机动作，用重复寄存器读取区分偶发 I²C 读失败和初始化寄存器写失败。
+- Changed: `IMU_READ` 在初始化成功后连续输出 5 组加速度/倾角数据；初始化失败时报告最后失败寄存器、HAL 状态和 I²C 错误码，再对 WHO_AM_I 做 10 次重读并统计有效值、0x00/0xFF 次数及 HAL 错误码。每次试读前重新初始化 MCU 的 I²C2，并报告线路空闲电平。
+- Decision: 保持诊断固件不启用调平、舵机或电机动作；在重复读取间清除 HAL 外设状态，以区分外设状态锁定与持续的总线/传感器故障。
 - Verification: Keil 5 重建 `test.uvprojx`，0 错误、0 警告；未烧录，尚无重复读取统计。
 - Status/follow-up: 烧录新 `test.hex` 后发送 `IMU_READ`，根据 `IMU_RESULT`、`IMU_PROBE`、`IMU_DATA` 返回内容判断读写稳定性。
 

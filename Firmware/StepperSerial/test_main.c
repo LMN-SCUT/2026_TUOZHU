@@ -203,6 +203,16 @@ static void MX_I2C2_Init(void)
 
 }
 
+/* Recover the HAL handle after a failed diagnostic transaction. */
+void I2C_Diagnostic_ReinitBus(void)
+{
+  if (HAL_I2C_DeInit(&hi2c2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  MX_I2C2_Init();
+}
+
 /**
   * @brief USART2 Initialization Function
   * @param None

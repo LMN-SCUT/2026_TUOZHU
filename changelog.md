@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-06 / 倾角显示到 OLED
+- Changed: `stepper_serial.c` 在每 20 ms 的调平步进后调用 `OledDisplay_SetTiltTenths()`，把 `Leveling_GetAngle()` 换算成 0.1° 单位送到 OLED 的 TILT 行；传感器连续失败（`MPU6050_FailCount() > 3`）时传 `valid=false`。
+- Decision: OLED 屏上本来就有 `TILT: x.x DEG` 这一行和对应的 setter，只是从没有人调用它（之前没有 IMU 代码）。直接复用，不新增界面、不改 `oled_display.c` 的任何逻辑。
+- Verification: 整链编译 0 Error 0 Warning，Code=18634。未烧录实测（当时 USB 未连接）。
+- Status/follow-up: 烧录后 OLED 第四行应实时显示平台倾角；MPU 掉线时该行显示为无效状态。
+
 ## 2026-12-06 / 新增串口监视器工具
 - Changed: 新增 `tools/serial_monitor/`——`serial_monitor.ps1`、`串口监视.bat`、`命令.txt`。只读打印下位机输出；修改 `命令.txt` 并保存即把其中每一行发出去（自动补 CRLF）。
 - Decision: 原脚本自动查找 **CH340** 端口、找不到就退回 COM4，而本板是 **CH9102**，等于必然连不上；且调平/控制数据已从 UART1(COM5) 移到 USART2(**COM6**)。改为**默认 COM6**，可用第一个参数覆盖。另发现原文件是 UTF-8 无 BOM，脚本里的中文文件名 `命令.txt` 会被 PowerShell 5 按 ANSI 误读、发命令功能实际不可用——已补上 **UTF-8 BOM**。

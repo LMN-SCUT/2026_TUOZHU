@@ -11,6 +11,7 @@
 #include "stepper_serial.h"
 #include "leveling.h"
 #include "mpu6050.h"
+#include "oled_display.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -761,6 +762,10 @@ void StepperSerial_Process(void)
   {
     last_level_ms = now;
     Leveling_Step();
+
+    /* 把倾角送到 OLED 的 TILT 行（单位 0.1°）。传感器连续失败时置无效。 */
+    OledDisplay_SetTiltTenths((int16_t)(Leveling_GetAngle() * 10.0f),
+                              (MPU6050_FailCount() <= 3U));
   }
 
 #if LEVEL_REPORT_ENABLE

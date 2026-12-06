@@ -22,6 +22,9 @@
 | `Firmware/CloudLadder/Src/status_indicator.c` | 按待机/遥控运动状态驱动红绿 LED 和间歇蜂鸣 |
 | `tools/pc_controller/controller.py` | Windows 命令行键盘点动工具，通过 USART2 周期发送三轴控制帧 |
 | `tools/pc_controller/requirements.txt` | 电脑端键盘控制工具的 Python 依赖 |
+| `tools/serial_monitor/serial_monitor.ps1` | 串口监视器：只读打印下位机输出，改 `命令.txt` 后保存即发送；默认 COM6，可用第一个参数覆盖 |
+| `tools/serial_monitor/串口监视.bat` | 双击启动串口监视器 |
+| `tools/serial_monitor/命令.txt` | 要发送的命令，一行一条，保存即发出 |
 | `原始硬件资料/42/TB6600升级版驱动器说明.pdf` | TB6600 光耦输入电流、ENA 与步进设置说明 |
 | `Firmware/CloudLadder/Drivers/` | STM32CubeF4 HAL 与 CMSIS 驱动源文件（CubeMX 生成拷贝） |
 | `Firmware/CloudLadder/MDK-ARM/CloudLadder.uvprojx` | Keil uVision 工程入口 |

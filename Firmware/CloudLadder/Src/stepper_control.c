@@ -1,7 +1,7 @@
 #include "stepper_control.h"
 
-#define STEP_TIMER_TICK_HZ 10000U
-#define STEP_RATE_LIMIT 1000
+#define STEP_TIMER_TICK_HZ 20000U
+#define STEP_RATE_LIMIT 10000
 #define STEP_PULSE_TICKS 1U
 
 typedef struct
@@ -28,9 +28,10 @@ void StepperControl_Init(void)
 {
   __HAL_RCC_TIM6_CLK_ENABLE();
   htim6.Instance = TIM6;
-  htim6.Init.Prescaler = 15U;
+  /* APB1 timer clock = 84 MHz; /84 gives 1 MHz, /50 gives a 20 kHz tick. */
+  htim6.Init.Prescaler = 83U;
   htim6.Init.CounterMode = TIM_COUNTERMODE_UP;
-  htim6.Init.Period = 99U;
+  htim6.Init.Period = 49U;
   htim6.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
   htim6.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
 

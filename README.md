@@ -4,7 +4,7 @@
 
 ## 当前项目状态
 
-当前功能分支 `feature/wired-manual-serial-control` 使用电脑通过板载 CH9102/USART2 虚拟 COM 口手动遥控三台步进电机，模式为待机、遥控和视觉预留。串口控制超时会将步频清零并回待机。TB6600 光耦缓冲电路和硬件急停确认前，需谨慎进行台架点动测试。
+初赛整机已完成验收。底座控制器通过板载 CH9102/USART2 虚拟 COM 口接收电脑线控；当前机构使用仰角和伸缩两台步进电机，不需要收线电机，历史第三轴映射保留兼容。固件在 500 ms 无有效控制帧后清零步频并回待机。
 
 ## 方案边界与软件职责
 
@@ -26,9 +26,9 @@
 
 电脑 USB 连接 OpenCTR H60 板载通信口；CH9102 与 USART2 的内部接线为 TXD→PD6/RX、PD5/TX→RXD。协议和步进映射见 `communication_protocols.md`、`hardware_interfaces.md`。使用 Keil uVision 打开 `Firmware/CloudLadder/MDK-ARM/CloudLadder.uvprojx` 构建。K230 的 UART4 接口和自动视觉协议尚未配置、定义。
 
-Windows 键盘点动工具位于 `tools/pc_controller/controller.py`。安装依赖后用 `py tools/pc_controller/controller.py COM7` 启动；方向键控制仰角，W/S 控制伸缩，D/A 控制收线，空格停止，F2 可在运行中设置或修改 OLED 显示用目标 H/D，Esc 停止并留在待机，R 恢复遥控，Ctrl+C 退出。待机时点动键无效并只提示一次；修改目标前程序会先停止电机。默认速度为 100 steps/s，可用 `--elevation-rate`、`--extension-rate`、`--reel-rate` 分别设置。
+Windows 键盘点动工具位于 `tools/pc_controller/controller.py`。安装依赖后用 `py tools/pc_controller/controller.py COM7` 启动；方向键控制仰角，W/S 控制伸缩，D/A 为保留的收线通道，空格停止，F2 可在运行中设置或修改 OLED 显示用目标 H/D，Esc 停止并留在待机，R 恢复遥控，Ctrl+C 退出。待机时点动键无效并只提示一次；修改目标前程序会先停止电机。默认速度为 3200 steps/s，按 `+/-` 每次改变 500 steps/s，运行时调整范围 100–10000 steps/s；启动参数可设置 1–10000 steps/s。10000 是软件上限，高步频负载表现仍需实机复测。
 
-当前固件在上电时初始化地址为 `0x3C` 的 OLED；屏幕显示模式、目标 H/D 和倾角占位值。OLED 通过 I²C2（PB10/PB11）与梯端 MPU6050 共用总线，已完成上板显示测试。待机亮绿灯；遥控模式下电机有速度指令时亮红灯并以 500 ms 响/500 ms 停提示，电机停止时蜂鸣器关闭。LED/蜂鸣器提示效果待烧录验证。
+初赛验收版本已验证电脑线控、OLED 的模式/H/D 显示、LED/蜂鸣器状态提示和平台调平。系统采用底座主控与梯端传感器控制器两块 STM32；梯端控制器就近读取 MPU6050，板间数据接口按实物集成方案配置。OLED 接底座主控 I²C2（PB10/PB11），地址 `0x3C`。步进脉冲更新频率为 20 kHz，对应配置上限 10000 steps/s；电脑遥控默认 3200 steps/s。高于已验证工作速度的负载表现仍需台架确认。
 
 ```powershell
 py -m pip install -r tools/pc_controller/requirements.txt

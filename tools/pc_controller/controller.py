@@ -23,7 +23,8 @@ except ImportError as exc:  # pragma: no cover - depends on the host environment
 BAUD_RATE = 115200
 CONTROL_PERIOD_S = 0.100
 POLL_PERIOD_S = 0.010
-RATE_LIMIT_STEPS_S = 5000
+RATE_LIMIT_STEPS_S = 10000
+# Default stays at the previously exercised 3200 steps/s; higher rates are opt-in.
 RATE_STEP = 500
 RATE_MIN = 100
 
@@ -298,11 +299,11 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("port", help="serial port, for example COM7")
     parser.add_argument("--elevation-rate", type=positive_rate, default=3200,
-                        help="仰角 jog speed in steps/s (default: 100)")
+                        help="仰角 jog speed in steps/s (default: 3200)")
     parser.add_argument("--extension-rate", type=positive_rate, default=3200,
-                        help="伸缩 jog speed in steps/s (default: 100)")
+                        help="伸缩 jog speed in steps/s (default: 3200)")
     parser.add_argument("--reel-rate", type=positive_rate, default=3200,
-                        help="收线 jog speed in steps/s (default: 100)")
+                        help="收线 jog speed in steps/s (default: 3200)")
     return parser.parse_args()
 
 

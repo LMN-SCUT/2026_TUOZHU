@@ -2,7 +2,7 @@
  * stepper_serial.c — 三轴步进串口控制（HAL 版）
  *
  * 移植自已实机验证的 StdPeriph 版本 stepper_ctrl.c：
- *   - TIM6 10 kHz 中断，整数累加器发脉冲（无浮点）
+ *   - TIM6 20 kHz 中断，整数累加器发脉冲（无浮点）
  *   - 1500 步/秒² 速度斜坡
  *   - 单轴互锁（命令层拒绝 + 中断层二次拦截）
  *   - 点动自检（TEST），点动期间遥控超时不会打断
@@ -19,8 +19,8 @@
 #include <string.h>
 #include <stdio.h>
 
-/* TIM6：HSI 16 MHz / (15+1) = 1 MHz 计数，Period 99 -> 10 kHz */
-#define STEP_TIMER_TICK_HZ  10000
+/* APB1 timer clock 84 MHz; /84 = 1 MHz counter, Period 49 -> 20 kHz. */
+#define STEP_TIMER_TICK_HZ  20000
 #define STEP_PULSE_TICKS    1U
 
 #define HEARTBEAT_ENABLE    1
@@ -37,7 +37,7 @@ typedef struct
   bool sda_high;
 } I2cScanResult_t;
 
-/* 10 kHz 中断里调用极频繁，直接写 BSRR，省掉 HAL 函数开销 */
+/* 20 kHz 中断里调用极频繁，直接写 BSRR，省掉 HAL 函数开销 */
 static inline void PinSet(GPIO_TypeDef *port, uint16_t pin)
 {
   port->BSRR = (uint32_t)pin;
@@ -156,10 +156,10 @@ void StepperSerial_Init(void)
 
   __HAL_RCC_TIM6_CLK_ENABLE();
   htim6.Instance = TIM6;
-  /* APB1=42 MHz -> TIM6 时钟 84 MHz；/84 = 1 MHz，Period 99 -> 10 kHz */
+  /* APB1=42 MHz -> TIM6 时钟 84 MHz；/84=1 MHz，Period 49 -> 20 kHz */
   htim6.Init.Prescaler = 83U;
   htim6.Init.CounterMode = TIM_COUNTERMODE_UP;
-  htim6.Init.Period = 99U;
+  htim6.Init.Period = 49U;
   htim6.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
   htim6.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
   if (HAL_TIM_Base_Init(&htim6) != HAL_OK)
@@ -359,9 +359,9 @@ bool StepperSerial_IsJogging(void)
 }
 
 /* ------------------------------------------------------------------ */
-/* 10 kHz 中断                                                        */
+/* 20 kHz 中断                                                        */
 /* ------------------------------------------------------------------ */
-void StepperSerial_Tick10kHz(void)
+void StepperSerial_Tick20kHz(void)
 {
   uint8_t i;
 
@@ -476,7 +476,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
   if (htim->Instance == TIM6)
   {
-    StepperSerial_Tick10kHz();
+    StepperSerial_Tick20kHz();
   }
 }
 

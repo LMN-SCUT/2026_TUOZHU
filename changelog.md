@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-07 / 初赛验收阶段收尾及步进上限调整
+- Changed: 初赛整机验收结果登记到 `README.md`、`requirements_status.md` 和 `hardware_interfaces.md`；`communication_protocols.md` 与 `Firmware/StepperSerial/PROTOCOL.md` 同步为 ±10000 steps/s。CloudLadder 和 StepperSerial 的步进更新定时器改为 20 kHz、控制限幅改为 ±10000；Windows 键盘工具上限同步到 10000，默认值保持 3200 steps/s。
+- Decision: 原 3200 steps/s 有实测稳定记录，继续作为启动默认值；10 ksteps/s 是软件配置上限，尚未进行该速度下的负载验证。按当前 168 MHz 时钟树，TIM6 使用 84 MHz 定时器时钟、PSC=83、ARR=49，得到 20 kHz 更新率；脉冲高低各占一个 tick，对应 10 ksteps/s 上限。
+- Verification: Keil 5 编译 CloudLadder 与 StepperSerial I²C 诊断工程均为 0 错误、0 警告；`controller.py` 通过 Python 语法检查。未进行 10 ksteps/s 实机负载测试。
+- Status/follow-up: 推送 develop 并合入 main 后，烧录 CloudLadder 验证遥控不再因 3200 steps/s 被范围拒绝；高步频从低到高逐级台架复测。
+
 ## 2026-12-06 / I²C 诊断加入卡线总线恢复
 - Changed: 测试固件在每次 `I2C_SCAN` / `IMU_READ` 前重置 HAL I²C2；若 SDA 被从机拉低，临时切成开漏 GPIO 最多发 9 个时钟并补 STOP，再恢复 I²C2。恢复时报告实际 AF 模式下 PB10/PB11 电平。
 - Decision: 扫描测试中 HAL 错误可能让句柄或从机停在 BUSY 状态；独立恢复后再读，避免连续试读只重复同一超时。PB10/PB11 无 MCU 内部上拉，硬件须提供外部上拉。

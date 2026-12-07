@@ -1,9 +1,8 @@
 /*
  * stepper_serial.h — 三轴步进串口控制（HAL 版）
  *
- * 由已验证的 StdPeriph 版本（stepper_ctrl.c）移植而来，
- * 逻辑与 PROTOCOL.md 完全一致，可直接替换 CloudLadder 工程里的
- * stepper_control.c + serial_control.c。
+ * HAL 三轴步进串口参考模块。主线 CloudLadder 控制协议见仓库根目录
+ * communication_protocols.md；本模块与主线工程分开构建。
  *
  * 依赖：main.h 中的 STEP_/DIR_ 引脚定义，以及一个已初始化的 huart2。
  */
@@ -19,10 +18,8 @@
 #define STEPPER_AXIS_EXTENSION  2U
 #define STEPPER_AXIS_REEL       3U
 
-/* 协议接受 ±5000，实际执行削到这个值。
- * 上限由脉冲生成方式决定：一个脉冲占 2 个 tick，10 kHz -> 5000 步/秒。
- * 8 细分下 5000 步/秒 ≈ 187 转/分；3 转/秒 = 4800 步/秒，正好在范围内。 */
-#define STEPPER_RATE_SAFE_MAX   5000
+/* 协议和脉冲输出上限 ±10000 steps/s：20 kHz tick，每个脉冲占两个 tick。 */
+#define STEPPER_RATE_SAFE_MAX   10000
 /* 点动自检速度（步/秒） */
 #define STEPPER_JOG_RATE        100
 /* 加速度（步/秒²）：0->4800 约需 0.24 秒 */
@@ -39,11 +36,11 @@ typedef enum
   STEPPER_MODE_VISION
 } StepperMode_t;
 
-/* 初始化引脚、TIM6（10 kHz）和命令缓冲 */
+/* 初始化引脚、TIM6（20 kHz）和命令缓冲 */
 void StepperSerial_Init(void);
 
-/* 10 kHz 定时器中断里调用 */
-void StepperSerial_Tick10kHz(void);
+/* 20 kHz 定时器中断里调用 */
+void StepperSerial_Tick20kHz(void);
 
 /* 串口每收到一个字节调用一次（中断或轮询均可） */
 void StepperSerial_FeedByte(uint8_t byte);

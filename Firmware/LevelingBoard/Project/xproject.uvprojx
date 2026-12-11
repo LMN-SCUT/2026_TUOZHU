@@ -479,9 +479,9 @@
               <FilePath>..\Driver\ax_uart3.c</FilePath>
             </File>
             <File>
-              <FileName>ax_uart4.c</FileName>
+              <FileName>tilt_sender.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\Driver\ax_uart4.c</FilePath>
+              <FilePath>..\Robot\tilt_sender.c</FilePath>
             </File>
             <File>
               <FileName>ax_uart5.c</FileName>

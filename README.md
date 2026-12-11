@@ -42,3 +42,10 @@ py tools/pc_controller/controller.py COM7
 ## GitHub 仓库
 
 项目远程仓库：<https://github.com/LMN-SCUT/2026_TUOZHU>（本地 remote 名称：`origin`，主开发分支：`main`）。本次线控实现位于 `feature/wired-manual-serial-control`。
+
+
+## 梯端最大倾角无线显示
+
+`Firmware/LevelingBoard`（标准库）在有效调平采样中累计倾角绝对值峰值，经 UART4 PC10/PC11、JDY-31B 从机→HC-05 主机发到底座 `CloudLadder`（HAL）。正常透传为 9600/8N1；底座 OLED 第四行显示本轮 `MAX`，超时或传感器故障显示无效。遥控程序 F3 停车并清零本轮统计，等待梯端确认；R 恢复点动。不会自动清零、修改 PID 或控制步进安全策略。
+
+协议见 `communication_protocols.md`，完整接线、HC-05 配对及有线/无线台架步骤见 [倾角链路测试说明](tools/tilt_link_test.md)。原 K230 UART4 候选已让位给蓝牙。无线配对及倾角安装零点仍需实机验证。

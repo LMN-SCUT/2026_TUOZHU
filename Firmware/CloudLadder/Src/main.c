@@ -22,6 +22,7 @@
 #include "serial_control.h"
 #include "status_indicator.h"
 #include "stepper_control.h"
+#include "tilt_link.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -106,6 +107,7 @@ int main(void)
   StepperControl_Init();
   SerialControl_Init();
   StatusIndicator_Init();
+  TiltLink_Init();
 
   /* USER CODE END 2 */
 
@@ -117,6 +119,7 @@ int main(void)
 
     /* USER CODE BEGIN 3 */
     SerialControl_Process();
+    TiltLink_Process();
     OledDisplay_Process();
     StatusIndicator_Process();
   }

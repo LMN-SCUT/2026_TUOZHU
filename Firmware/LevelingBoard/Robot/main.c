@@ -7,6 +7,7 @@
 #include "ax_led.h"
 #include "ax_uart1.h"
 #include "ax_servo.h"
+#include "tilt_sender.h"
 
 /* ================================================================
  *  梯端平台调平 v2
@@ -303,6 +304,7 @@ static float Read_Angle(void)
     if (MPU_ReadAccel(&ax, &ay, &az))
     {
         s_i2c_fail++;
+        TiltSender_Sample(0.0f, 0);
         return s_last_angle;
     }
 
@@ -310,6 +312,7 @@ static float Read_Angle(void)
     if (mag < 0.5f || mag > 1.5f)          /* 模长异常，按坏点计 */
     {
         s_i2c_fail++;
+        TiltSender_Sample(0.0f, 0);
         return s_last_angle;
     }
 
@@ -317,6 +320,7 @@ static float Read_Angle(void)
      * 不要做成"两轴取大者"——两轴数值接近时会来回切换，输出跳变会把控制打乱 */
     ang = atan2f(-az, sqrtf(ax * ax + ay * ay)) * 57.2957795f;
 
+    TiltSender_Sample(ang, 1);
     s_last_angle = ang;
     s_i2c_fail   = 0;                      /* 连续读到有效数据，清零 */
     return s_last_angle;
@@ -409,6 +413,7 @@ int main(void)
     AX_DELAY_Init();
     AX_LED_Init();
     AX_UART1_Init(115200);
+    TiltSender_Init();
 
     printf("\r\n===== Leveling v2 =====\r\n");
 
@@ -419,7 +424,7 @@ int main(void)
     if (MPU_Init() != 0)
     {
         printf("MPU6050 NO ACK\r\n");
-        while (1) { AX_LED_Red_Toggle(); AX_Delayms(150); }
+        while (1) { TiltSender_Process(); AX_LED_Red_Toggle(); AX_Delayms(150); }
     }
 
     /* 预热采样 */

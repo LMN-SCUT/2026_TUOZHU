@@ -48,3 +48,16 @@
 | `原始硬件资料/开发板资料/05_开发板补充资料.pdf` | OpenCTR H60 开发手册，核对资源、EXP 引脚与电气信息 |
 | `拓竹杯初赛开题(1).pptx` | 赛事及开题需求来源 |
 | `模型文件/` | CAD/网格模型、切片文件和打印材料 |
+
+
+## 最大倾角遥测新增文件
+
+| 路径 | 用途 |
+| --- | --- |
+| `Firmware/Common/tilt_protocol.h` | 两种库共用的 16 字节 CRC 协议编解码与滑窗解析 |
+| `Firmware/CloudLadder/Inc/tilt_link.h`、`Src/tilt_link.c` | 底座 UART4 接收、刷新重试确认、有效期与 OLED 更新 |
+| `Firmware/LevelingBoard/Robot/tilt_sender.h`、`tilt_sender.c` | 标准库 UART4 异步遥测、峰值累计、刷新 token 幂等 |
+| `tools/tilt_link_test.md` | 引脚、主从配对、有线隔离与无线台架测试说明 |
+| `tools/serial_monitor/tilt_probe.py` | USB-UART 角度注入、坏 CRC/无效/重复包测试 |
+| `tools/tests/test_tilt_protocol.c` | 主机 CRC 标准向量、单比特损坏与帧恢复测试 |
+| `tools/tests/test_tilt_link.py` | 用真实发送/接收处理代码和模拟时钟/UART 验证峰值、刷新及失效状态机 |

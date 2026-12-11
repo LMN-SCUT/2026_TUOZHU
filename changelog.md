@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-11 / HC-05 与 JDY-31B 本轮最大倾角显示
+- Changed: 新增 `Firmware/Common/tilt_protocol.h`、HAL `tilt_link.c/.h`、标准库 `tilt_sender.c/.h`；主控 main/串口协议/OLED 和梯端 main 接入遥测，两个 Keil 工程登记源码，底座 `.ioc` 登记 UART4。电脑 `controller.py` 新增 F3；新增 `tools/tilt_link_test.md`、`tilt_probe.py`、协议与状态机主机测试；同步 README、硬件接口、通信协议、需求状态和位置索引；忽略梯端构建产物。
+- Decision: 底座 HC-05 主机、梯端 JDY-31B 从机，均用 UART4 PC10/PC11、9600/8N1；取消 K230 对该接口的候选占用。峰值为现有 `Read_Angle()` 有效角度绝对值，逐样本累计，保留既有 PID 和轴向。F3 先进入 IDLE，使用随机 token 请求梯端清零，匹配回显才确认；重复 token 幂等，1.5 s 无新帧/传感器故障/刷新未确认显示无效。梯端 UART 异步发送，TIM2 独立时基，不占用已有延时 SysTick。
+- Verification: Keil 5 两端目标构建成功并生成 HEX；底座 0 错误/0 警告；梯端首次完整构建 0 错误、2 个既有未用函数警告（Read_Angle_Y、Avg_Angle），新增发送模块单独增量构建 0 警告。主机 GCC -Wall -Wextra -Werror 协议测试通过（CRC 标准向量、128 个单比特错误、帧恢复/越界）；真实发送/接收状态逻辑的 mock 测试通过（峰值、无效值、刷新幂等/重试/确认/超时、计时回绕）。电脑控制与注入脚本 Python 语法检查通过。
+- Status/follow-up: 本地 develop 提交，不推送。HC-05 AT 固件、JDY PIN/波特率与实际配对、零点/已知角度、射频重连及有线/无线整机台架按测试说明验证。标准库当前公式与旧轴向注释不一致，本次未更改测量公式；不把峰值显示当作完整双轴安全检测。原有两份 Keil 本地设置及模型文件保留，未混入提交。
+
+
 ## 2026-12-06 / 调平板固件（独立核心板）入库
 - Changed: 新增 `Firmware/LevelingBoard/`，把比赛版调平固件完整入库：`Robot/main.c`（舵机 PWM + MPU6050 软件 I2C + 寻平/PID 闭环）、`Driver/ax_*` 板级驱动、`Libraries/` 标准外设库、`Project/xproject.uvprojx`，以及说明接线/编译/烧录/排查的 `README.md`。
 - Decision: 调平与步进拆成两块板，各自独立、互不通信。核心板用 USB 供电、USB DFU 烧录；主控 H60 只负责两轴步进与电脑遥控。按队长要求本次直接推送到 main（属于对"后续统一从 develop 开发"规则的一次性例外）。

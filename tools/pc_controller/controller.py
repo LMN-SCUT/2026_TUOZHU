@@ -6,6 +6,7 @@ import argparse
 import ctypes
 from functools import lru_cache
 import queue
+import secrets
 import sys
 import threading
 import time
@@ -30,6 +31,7 @@ RATE_MIN = 100
 
 VK_ESCAPE = 0x1B
 VK_F2 = 0x71
+VK_F3 = 0x72
 VK_R = 0x52
 VK_SPACE = 0x20
 VK_UP = 0x26
@@ -323,12 +325,13 @@ def run() -> int:
     space_stop_latched = False
     idle_paused = False
     idle_jog_warning_shown = False
+    prev_f3 = False
     prev_rate_up = False
     prev_rate_down = False
 
     print(f"Opening {args.port} at {BAUD_RATE} 8N1...")
     print("Hold ↑/↓: 仰角 | W/S: 伸缩 | D/A: 收线 | Space: stop all")
-    print("F2: set/change OLED target H/D | Esc: stop and wait | R: resume remote")
+    print("F2: set/change OLED target H/D | F3: reset peak tilt | Esc: stop and wait | R: resume remote")
     print("+/-: raise/lower speed by {} steps/s (max {})".format(RATE_STEP, RATE_LIMIT_STEPS_S))
     print("Rates (steps/s): elevation={}, extension={}, reel={}".format(*rates))
     print("Keys are active only while this terminal is focused. Physical directions need calibration.")
@@ -387,6 +390,28 @@ def run() -> int:
                     prev_rate_up = rate_up
                     prev_rate_down = rate_down
 
+                    f3_pressed = key_is_down(VK_F3)
+                    refresh_tilt = focused and f3_pressed and not prev_f3
+                    prev_f3 = f3_pressed
+                    if refresh_tilt:
+                        # Stop before waiting for the wireless acknowledgement.
+                        require_release = True
+                        current_speeds = (0, 0, 0)
+                        if not idle_paused:
+                            sequence, _ = send_control_and_wait(port, rx_queue, sequence, current_speeds)
+                        if not send_mode_with_retry(port, rx_queue, "IDLE"):
+                            print("Could not confirm IDLE; tilt refresh cancelled.")
+                            continue
+                        idle_paused = True
+                        token = secrets.randbelow(0xFFFFFFFF) + 1
+                        if send_and_wait(port, rx_queue, f"TILT,RESET,{token}",
+                                         f"ACK,TILT,RESET,{token}", timeout_s=6.0):
+                            print("Peak tilt refreshed; new measurement started. Press R to resume motion.")
+                        else:
+                            print("Tilt refresh not confirmed. Check wireless link; press F3 to retry.")
+                        next_control_at = time.monotonic()
+                        continue
+
                     if focused and idle_paused and key_is_down(VK_R):
                         if send_mode_with_retry(port, rx_queue, "REMOTE"):
                             idle_paused = False
@@ -410,7 +435,7 @@ def run() -> int:
                         else:
                             idle_jog_warning_shown = False
                     elif require_release:
-                        if not keys_down and not key_is_down(VK_F2) and not key_is_down(VK_ESCAPE):
+                        if not keys_down and not key_is_down(VK_F2) and not key_is_down(VK_F3) and not key_is_down(VK_ESCAPE):
                             require_release = False
                         new_speeds = (0, 0, 0)
                     elif space_stop_latched:

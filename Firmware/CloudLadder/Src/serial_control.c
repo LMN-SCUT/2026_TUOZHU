@@ -1,5 +1,6 @@
 #include "serial_control.h"
 #include "stepper_control.h"
+#include "tilt_link.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -332,6 +333,20 @@ static void HandleFrame(const char *frame)
   else if (strcmp(fields[0], "CTRL") == 0)
   {
     HandleControlCommand(fields, count);
+  }
+  else if (strcmp(fields[0], "TILT") == 0)
+  {
+    uint32_t token;
+    if (count != 3U || strcmp(fields[1], "RESET") != 0 ||
+        !ParseUnsigned(fields[2], 0xFFFFFFFFUL, &token) || token == 0U)
+      SerialControl_SendLine("NACK,TILT,BAD_FORMAT\r\n");
+    else if (!SerialControl_IsIdle())
+      SerialControl_SendLine("NACK,TILT,NOT_IDLE\r\n");
+    else {
+      (void)TiltLink_Reset(token);
+      (void)snprintf(response, sizeof(response), "ACK,TILT,PENDING,%lu\r\n", (unsigned long)token);
+      SerialControl_SendLine(response);
+    }
   }
   else if (strcmp(fields[0], "TARGET") == 0)
   {

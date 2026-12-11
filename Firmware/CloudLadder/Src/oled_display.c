@@ -58,6 +58,7 @@ static const uint8_t *OledGlyph(char character)
   static const uint8_t glyph_r[5] = {0x7F,0x09,0x19,0x29,0x46};
   static const uint8_t glyph_s[5] = {0x46,0x49,0x49,0x49,0x31};
   static const uint8_t glyph_t[5] = {0x01,0x01,0x7F,0x01,0x01};
+  static const uint8_t glyph_x[5] = {0x63,0x14,0x08,0x14,0x63};
   static const uint8_t glyph_v[5] = {0x1F,0x20,0x40,0x20,0x1F};
   static const uint8_t glyph_colon[5] = {0x00,0x36,0x36,0x00,0x00};
   static const uint8_t glyph_dash[5] = {0x08,0x08,0x08,0x08,0x08};
@@ -83,6 +84,7 @@ static const uint8_t *OledGlyph(char character)
     case 'S': return glyph_s;
     case 'T': return glyph_t;
     case 'V': return glyph_v;
+    case 'X': return glyph_x;
     case ':': return glyph_colon;
     case '-': return glyph_dash;
     case '.': return glyph_dot;
@@ -209,13 +211,13 @@ void OledDisplay_Process(void)
   if (tilt_valid)
   {
     int32_t magnitude = (tilt_tenths_deg < 0) ? -(int32_t)tilt_tenths_deg : tilt_tenths_deg;
-    (void)snprintf(line, sizeof(line), "TILT: %s%ld.%ld DEG",
+    (void)snprintf(line, sizeof(line), "MAX: %s%ld.%ld DEG",
                    (tilt_tenths_deg < 0) ? "-" : "",
                    (long)(magnitude / 10), (long)(magnitude % 10));
   }
   else
   {
-    (void)snprintf(line, sizeof(line), "TILT: --.- DEG");
+    (void)snprintf(line, sizeof(line), "MAX: --.- DEG");
   }
   OledSetLine(3U, line);
 }

@@ -18,3 +18,9 @@ Firmware/CloudLadder/MXTmpFiles/
 # Python bytecode/cache files
 __pycache__/
 *.py[cod]
+
+# Independent leveling firmware build outputs
+Firmware/LevelingBoard/Project/Objects/
+Firmware/LevelingBoard/Project/Listings/
+Firmware/LevelingBoard/Project/*.uvguix.*
+Firmware/LevelingBoard/Project/build.log

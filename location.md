@@ -30,6 +30,10 @@
 | `原始硬件资料/42/TB6600升级版驱动器说明.pdf` | TB6600 光耦输入电流、ENA 与步进设置说明 |
 | `Firmware/CloudLadder/Drivers/` | STM32CubeF4 HAL 与 CMSIS 驱动源文件（CubeMX 生成拷贝） |
 | `Firmware/CloudLadder/MDK-ARM/CloudLadder.uvprojx` | Keil uVision 工程入口 |
+| `Firmware/LevelingBoard/` | **调平板固件（独立 F407 核心板，StdPeriph）**：舵机 PB8/TIM10 + MPU6050 软件 I2C（PA6/PA7）+ 寻平/PID，全自动运行 |
+| `Firmware/LevelingBoard/README.md` | 调平板的接线、编译、USB DFU 烧录方法与三条排查记录 |
+| `Firmware/LevelingBoard/Robot/main.c` | 调平主程序：软件 I2C、MPU6050 读取、寻平状态机、PID 闭环、串口输出 |
+| `Firmware/LevelingBoard/Project/xproject.uvprojx` | 调平板 Keil 工程入口 |
 | `Firmware/StepperSerial/PROTOCOL.md` | 三轴步进串口控制协议：命令、响应、安全机制与速率换算 |
 | `Firmware/StepperSerial/stepper_serial.h` | 三轴步进串口控制（HAL 版）接口，可整段替换 CloudLadder 的 stepper_control + serial_control |
 | `Firmware/StepperSerial/stepper_serial.c` | 三轴串口控制（HAL 版）：TIM6、速度斜坡、点动、看门狗及 `I2C_SCAN` 命令 |

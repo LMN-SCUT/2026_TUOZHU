@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-06 / 调平板固件（独立核心板）入库
+- Changed: 新增 `Firmware/LevelingBoard/`，把比赛版调平固件完整入库：`Robot/main.c`（舵机 PWM + MPU6050 软件 I2C + 寻平/PID 闭环）、`Driver/ax_*` 板级驱动、`Libraries/` 标准外设库、`Project/xproject.uvprojx`，以及说明接线/编译/烧录/排查的 `README.md`。
+- Decision: 调平与步进拆成两块板，各自独立、互不通信。核心板用 USB 供电、USB DFU 烧录；主控 H60 只负责两轴步进与电脑遥控。按队长要求本次直接推送到 main（属于对"后续统一从 develop 开发"规则的一次性例外）。
+- Verification: 该工程在本机 Keil 编译 0 Error 2 Warning（Code=8804）；核心板实机运行正常，串口输出 `WHOAMI=0x74`、`SEEK`、`A:/SERVO:` 数据流，比赛当天完成演示。
+- Status/follow-up: H60 上读不到 MPU 的问题未根治，但不影响比赛（已改双板）。若将来要合并回单板，需先解决 H60 的 I2C 走线/上拉。
+
 ## 2026-12-07 / 初赛验收阶段收尾及步进上限调整
 - Changed: 初赛整机验收结果登记到 `README.md`、`requirements_status.md` 和 `hardware_interfaces.md`；`communication_protocols.md` 与 `Firmware/StepperSerial/PROTOCOL.md` 同步为 ±10000 steps/s。CloudLadder 和 StepperSerial 的步进更新定时器改为 20 kHz、控制限幅改为 ±10000；Windows 键盘工具上限同步到 10000，默认值保持 3200 steps/s。
 - Decision: 原 3200 steps/s 有实测稳定记录，继续作为启动默认值；10 ksteps/s 是软件配置上限，尚未进行该速度下的负载验证。按当前 168 MHz 时钟树，TIM6 使用 84 MHz 定时器时钟、PSC=83、ARR=49，得到 20 kHz 更新率；脉冲高低各占一个 tick，对应 10 ksteps/s 上限。

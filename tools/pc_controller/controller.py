@@ -28,7 +28,7 @@ CONTROL_PERIOD_S = 0.100
 POLL_PERIOD_S = 0.010
 RATE_LIMIT_STEPS_S = 10000
 # Default stays at the previously exercised 3200 steps/s; higher rates are opt-in.
-RATE_STEP = 500
+RATE_STEP = 100
 RATE_MIN = 100
 
 VK_ESCAPE = 0x1B

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-13 / 修复调平参数合入后 JDY 遥测未启动
+- Changed: `Firmware/LevelingBoard/Robot/main.c` 恢复 `TiltSender_Init()`、有效/无效 `Read_Angle()` 采样上报与传感器初始化失败时的 UART4 发送处理；保留 `6ea44d7` 的 PID、寻平和轴向调整。
+- Decision: 发现调平参数提交改写 `main.c` 时遗漏此前 JDY 遥测接入，导致 UART4 没有初始化且 `TiltSender_Sample()` 从未调用；因此模块虽然已连蓝牙，MCU 实际没有发帧。
+- Verification: `tools/tests/test_tilt_link.py` 发送状态测试通过；Keil `xproject.uvprojx` 构建 0 错误、2 个既有未使用函数警告（`Read_Angle_Y`、`Avg_Angle`），成功生成 HEX；HEX/实物 UART4 输出待复测。
+- Status/follow-up: 烧录最新 `xproject.hex`，COM9 串口助手切 HEX 后应约 200 ms 收到 16 字节 `A5 5A 11 ...` 帧；优先直接用 USB-TTL RX 监听 PC10/GND 隔离验证 MCU 输出，再接回 JDY 检查 OLED。
+
+
 ## 2026-12-13 / 恢复 H60 蜂鸣器运行提示
 - Changed: `Firmware/CloudLadder/Src/status_indicator.c` 恢复遥控运行时 500 ms 响/500 ms 停的蜂鸣器提示；初始化和非运行状态仍将输出置低。此前运行时临时禁音到此结束。
 - Decision: 恢复 develop 原有的声光状态反馈，不改红绿 LED、电机控制或调平程序。

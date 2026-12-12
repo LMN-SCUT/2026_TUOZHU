@@ -1,6 +1,6 @@
 #include "serial_control.h"
 #include "stepper_control.h"
-#include "tilt_link.h"
+#include "oled_display.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -49,6 +49,8 @@ static char last_sequence_response[48];
 static uint16_t target_height_mm;
 static uint16_t target_span_mm;
 static bool target_position_valid;
+static bool tilt_data_received;
+static uint32_t last_tilt_tick;
 
 const char *SerialControl_GetModeName(void)
 {
@@ -336,16 +338,21 @@ static void HandleFrame(const char *frame)
   }
   else if (strcmp(fields[0], "TILT") == 0)
   {
-    uint32_t token;
-    if (count != 3U || strcmp(fields[1], "RESET") != 0 ||
-        !ParseUnsigned(fields[2], 0xFFFFFFFFUL, &token) || token == 0U)
+    uint32_t current, peak, valid, token;
+    if (count != 6U || strcmp(fields[1], "DATA") != 0 ||
+        !ParseUnsigned(fields[2], 900U, &current) ||
+        !ParseUnsigned(fields[3], 900U, &peak) || peak < current ||
+        !ParseUnsigned(fields[4], 1U, &valid) ||
+        !ParseUnsigned(fields[5], 0xFFFFFFFFUL, &token))
+    {
       SerialControl_SendLine("NACK,TILT,BAD_FORMAT\r\n");
-    else if (!SerialControl_IsIdle())
-      SerialControl_SendLine("NACK,TILT,NOT_IDLE\r\n");
-    else {
-      (void)TiltLink_Reset(token);
-      (void)snprintf(response, sizeof(response), "ACK,TILT,PENDING,%lu\r\n", (unsigned long)token);
-      SerialControl_SendLine(response);
+    }
+    else
+    {
+      (void)token;
+      last_tilt_tick = HAL_GetTick();
+      tilt_data_received = true;
+      OledDisplay_SetTiltTenths((int16_t)peak, valid != 0U);
     }
   }
   else if (strcmp(fields[0], "TARGET") == 0)
@@ -370,6 +377,9 @@ void SerialControl_Init(void)
   target_height_mm = 0U;
   target_span_mm = 0U;
   target_position_valid = false;
+  tilt_data_received = false;
+  last_tilt_tick = 0U;
+  OledDisplay_SetTiltTenths(0, false);
   StepperControl_Stop();
   HAL_GPIO_WritePin(GPIOB, LED_RUN_Pin|LED_STATUS_Pin, GPIO_PIN_SET);
   if (HAL_UART_Receive_IT(&huart2, &rx_byte, 1U) != HAL_OK)
@@ -383,6 +393,13 @@ void SerialControl_Process(void)
   char frame[SERIAL_RX_FRAME_CAPACITY];
   bool overflow;
   uint8_t length;
+
+  if (tilt_data_received &&
+      (uint32_t)(HAL_GetTick() - last_tilt_tick) > 1500U)
+  {
+    tilt_data_received = false;
+    OledDisplay_SetTiltTenths(0, false);
+  }
 
   if (control_mode == CONTROL_MODE_REMOTE &&
       (uint32_t)(HAL_GetTick() - last_control_frame_tick) > CONTROL_TIMEOUT_MS)

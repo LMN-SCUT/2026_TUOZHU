@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import ctypes
 from functools import lru_cache
 import queue
@@ -20,6 +21,7 @@ except ImportError as exc:  # pragma: no cover - depends on the host environment
         "py -m pip install -r tools/pc_controller/requirements.txt"
     ) from exc
 
+from tilt_bridge import RESET, TiltFrame, TiltStreamParser, base_line, encode
 
 BAUD_RATE = 115200
 CONTROL_PERIOD_S = 0.100
@@ -194,6 +196,62 @@ def parse_target_value(prompt: str, minimum: int, maximum: int) -> int:
         print(f"Enter a value from {minimum} to {maximum} mm.")
 
 
+@contextmanager
+def open_controller_ports(base_name: str, tilt_name: str | None):
+    """Open base USB and optional ladder Bluetooth virtual COM ports."""
+    with serial.Serial(base_name, BAUD_RATE, timeout=0.05, write_timeout=0.5) as base_port:
+        try:
+            # H60 DTR is wired to the automatic ISP circuit.
+            base_port.dtr = False
+            base_port.rts = False
+        except Exception:
+            pass
+        if tilt_name:
+            with serial.Serial(tilt_name, 9600, timeout=0.05, write_timeout=0.5) as tilt_port:
+                try:
+                    tilt_port.dtr = False
+                    tilt_port.rts = False
+                except Exception:
+                    pass
+                yield base_port, tilt_port
+        else:
+            yield base_port, None
+
+
+def read_tilt_stream(
+    port: serial.Serial,
+    stop_event: threading.Event,
+    tilt_queue: queue.Queue[TiltFrame | str],
+) -> None:
+    parser = TiltStreamParser()
+    while not stop_event.is_set():
+        try:
+            chunk = port.read(64)
+        except (serial.SerialException, OSError) as exc:
+            tilt_queue.put(f"SERIAL_ERROR,{exc}")
+            stop_event.set()
+            return
+        if chunk:
+            for frame in parser.feed(chunk):
+                tilt_queue.put(frame)
+
+
+def forward_tilt_updates(
+    tilt_queue: queue.Queue[TiltFrame | str],
+    base_port: serial.Serial,
+) -> None:
+    while True:
+        try:
+            item = tilt_queue.get_nowait()
+        except queue.Empty:
+            return
+        if isinstance(item, str):
+            if item.startswith("SERIAL_ERROR,"):
+                raise serial.SerialException(item.removeprefix("SERIAL_ERROR,"))
+            continue
+        send_line(base_port, base_line(item))
+
+
 def read_serial_lines(
     port: serial.Serial,
     stop_event: threading.Event,
@@ -299,7 +357,8 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Hold keyboard keys to jog the three Cloud Ladder stepper axes."
     )
-    parser.add_argument("port", help="serial port, for example COM7")
+    parser.add_argument("port", help="base controller USB serial port, for example COM6")
+    parser.add_argument("--tilt-port", help="JDY-31B Bluetooth outgoing COM port, for example COM9")
     parser.add_argument("--elevation-rate", type=positive_rate, default=3200,
                         help="仰角 jog speed in steps/s (default: 3200)")
     parser.add_argument("--extension-rate", type=positive_rate, default=3200,
@@ -318,6 +377,7 @@ def run() -> int:
     rates = (args.elevation_rate, args.extension_rate, args.reel_rate)
     terminal_process_ids = get_terminal_process_ids()
     rx_queue: queue.Queue[str] = queue.Queue()
+    tilt_queue: queue.Queue[TiltFrame | str] = queue.Queue()
     stop_event = threading.Event()
     sequence = 0
     current_speeds = (0, 0, 0)
@@ -329,7 +389,11 @@ def run() -> int:
     prev_rate_up = False
     prev_rate_down = False
 
-    print(f"Opening {args.port} at {BAUD_RATE} 8N1...")
+    print(f"Opening base USB {args.port} at {BAUD_RATE} 8N1...")
+    if args.tilt_port:
+        print(f"Opening JDY-31B Bluetooth SPP {args.tilt_port} at 9600 8N1...")
+    else:
+        print("Tilt bridge disabled; pass --tilt-port COMx to enable Bluetooth relay.")
     print("Hold ↑/↓: 仰角 | W/S: 伸缩 | D/A: 收线 | Space: stop all")
     print("F2: set/change OLED target H/D | F3: reset peak tilt | Esc: stop and wait | R: resume remote")
     print("+/-: raise/lower speed by {} steps/s (max {})".format(RATE_STEP, RATE_LIMIT_STEPS_S))
@@ -338,14 +402,7 @@ def run() -> int:
     print("Release all jog keys once to arm the keyboard controls.")
 
     try:
-        with serial.Serial(args.port, BAUD_RATE, timeout=0.05, write_timeout=0.5) as port:
-            # OpenCTR H60 的 DTR 接在串口自动 ISP 电路上：
-            # pyserial 默认会把 DTR 拉高，等于把芯片按进 bootloader。
-            try:
-                port.dtr = False
-                port.rts = False
-            except Exception:
-                pass
+        with open_controller_ports(args.port, args.tilt_port) as (port, tilt_port):
             # Allow boards that reset on serial-port open to finish booting.
             time.sleep(1.0)
             port.reset_input_buffer()
@@ -355,6 +412,15 @@ def run() -> int:
                 daemon=True,
             )
             reader.start()
+            if tilt_port is not None:
+                tilt_reader = threading.Thread(
+                    target=read_tilt_stream,
+                    args=(tilt_port, stop_event, tilt_queue),
+                    daemon=True,
+                )
+                tilt_reader.start()
+            else:
+                tilt_reader = None
 
             try:
                 # 等待 MCU 进入运行状态。用户中途按 RESET 也能接上。
@@ -375,6 +441,8 @@ def run() -> int:
 
                 next_control_at = time.monotonic()
                 while not stop_event.is_set():
+                    if tilt_port is not None:
+                        forward_tilt_updates(tilt_queue, port)
                     focused = console_is_foreground(terminal_process_ids)
                     keys_down = {key for key in POLLED_KEYS if key_is_down(key)}
                     space_stop_latched = update_space_stop_latch(space_stop_latched, keys_down)
@@ -394,7 +462,10 @@ def run() -> int:
                     refresh_tilt = focused and f3_pressed and not prev_f3
                     prev_f3 = f3_pressed
                     if refresh_tilt:
-                        # Stop before waiting for the wireless acknowledgement.
+                        if tilt_port is None:
+                            print("Tilt bridge is disabled. Restart with --tilt-port COMx.")
+                            time.sleep(0.15)
+                            continue
                         require_release = True
                         current_speeds = (0, 0, 0)
                         if not idle_paused:
@@ -404,11 +475,35 @@ def run() -> int:
                             continue
                         idle_paused = True
                         token = secrets.randbelow(0xFFFFFFFF) + 1
-                        if send_and_wait(port, rx_queue, f"TILT,RESET,{token}",
-                                         f"ACK,TILT,RESET,{token}", timeout_s=6.0):
-                            print("Peak tilt refreshed; new measurement started. Press R to resume motion.")
+                        while True:
+                            try:
+                                tilt_queue.get_nowait()
+                            except queue.Empty:
+                                break
+                        deadline = time.monotonic() + 6.0
+                        next_reset_send = 0.0
+                        reset_confirmed = False
+                        while time.monotonic() < deadline and not stop_event.is_set():
+                            now = time.monotonic()
+                            if now >= next_reset_send:
+                                tilt_port.write(encode(RESET, token))
+                                next_reset_send = now + 0.3
+                            try:
+                                item = tilt_queue.get(timeout=0.05)
+                            except queue.Empty:
+                                continue
+                            if isinstance(item, str):
+                                if item.startswith("SERIAL_ERROR,"):
+                                    raise serial.SerialException(item.removeprefix("SERIAL_ERROR,"))
+                                continue
+                            send_line(port, base_line(item))
+                            if item.token == token:
+                                reset_confirmed = True
+                                break
+                        if reset_confirmed:
+                            print("Peak tilt refreshed by ladder MCU. Press R to resume motion.")
                         else:
-                            print("Tilt refresh not confirmed. Check wireless link; press F3 to retry.")
+                            print("Tilt refresh not confirmed. Check JDY link; press F3 to retry.")
                         next_control_at = time.monotonic()
                         continue
 
@@ -544,6 +639,8 @@ def run() -> int:
                         pass
                 stop_event.set()
                 reader.join(timeout=0.2)
+                if tilt_reader is not None:
+                    tilt_reader.join(timeout=0.2)
         print("Controller closed; STM32 returned to IDLE.")
         return 0
     except serial.SerialException as exc:
@@ -560,6 +657,8 @@ if __name__ == "__main__":
 
     try:
         _exit_code = run()
+    except SystemExit:
+        raise
     except BaseException:
         # 崩溃时把完整堆栈写到脚本同目录，便于排查
         _log_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "controller_error.log")

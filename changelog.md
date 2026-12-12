@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-12 / 改用电脑双串口中转 JDY 倾角遥测
+- Changed: 移除底座 UART4 `tilt_link` 接收模块，改由 USART2 接收 PC 转发的 `TILT,DATA`，更新 OLED 数据和 1.5 s 有效期；梯端 JDY/UART4 遥测发送与峰值/F3 token 复用原二进制协议。电脑 `controller.py` 新增 `--tilt-port`，并行读取蓝牙二进制 COM 和底座 USB COM，验证 CRC/序号后转发遥测；F3 先让底座进入 IDLE，再经蓝牙下发刷新请求并等 token 回显。更新 README、通信协议、接口/需求/位置记录、两块板 README、接线测试说明；探针工具改为 USB 注入底座文本帧；新增 PC 桥接测试。
+- Decision: JDY-31B 是 Windows 可连接的 SPP 从机，底座不接 HC-05。PC 当前端口为 JDY 传出 COM9 与 H60 USB COM6（命令行可替换）；底座不再占 UART4。无蓝牙 COM 时键盘控制仍可运行，但倾角/F3 桥关闭。无效或超时显示占位，不影响步进控制或 PID。
+- Verification: 底座 Keil 构建 0 错误/0 警告；梯端 Keil 构建 0 错误/0 警告；C CRC/帧解析、StdPeriph 峰值/刷新测试、Python SPP 字节解析/CRC/重复包/转发测试均通过；遥控器和工具 py_compile 通过；`git diff --check` 通过。
+- Status/follow-up: 尚未刷入实物 MCU 验收完整链路。上板命令及安全测试顺序见 `tools/tilt_link_test.md`。保留之前本地两份 Keil IDE 设置和新增模型目录，均不纳入本次提交。
+
+
 ## 2026-12-11 / HC-05 与 JDY-31B 本轮最大倾角显示
 - Changed: 新增 `Firmware/Common/tilt_protocol.h`、HAL `tilt_link.c/.h`、标准库 `tilt_sender.c/.h`；主控 main/串口协议/OLED 和梯端 main 接入遥测，两个 Keil 工程登记源码，底座 `.ioc` 登记 UART4。电脑 `controller.py` 新增 F3；新增 `tools/tilt_link_test.md`、`tilt_probe.py`、协议与状态机主机测试；同步 README、硬件接口、通信协议、需求状态和位置索引；忽略梯端构建产物。
 - Decision: 底座 HC-05 主机、梯端 JDY-31B 从机，均用 UART4 PC10/PC11、9600/8N1；取消 K230 对该接口的候选占用。峰值为现有 `Read_Angle()` 有效角度绝对值，逐样本累计，保留既有 PID 和轴向。F3 先进入 IDLE，使用随机 token 请求梯端清零，匹配回显才确认；重复 token 幂等，1.5 s 无新帧/传感器故障/刷新未确认显示无效。梯端 UART 异步发送，TIM2 独立时基，不占用已有延时 SysTick。

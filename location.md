@@ -50,14 +50,17 @@
 | `模型文件/` | CAD/网格模型、切片文件和打印材料 |
 
 
-## 最大倾角遥测新增文件
+## 最大倾角电脑中转
 
 | 路径 | 用途 |
 | --- | --- |
-| `Firmware/Common/tilt_protocol.h` | 两种库共用的 16 字节 CRC 协议编解码与滑窗解析 |
-| `Firmware/CloudLadder/Inc/tilt_link.h`、`Src/tilt_link.c` | 底座 UART4 接收、刷新重试确认、有效期与 OLED 更新 |
-| `Firmware/LevelingBoard/Robot/tilt_sender.h`、`tilt_sender.c` | 标准库 UART4 异步遥测、峰值累计、刷新 token 幂等 |
-| `tools/tilt_link_test.md` | 引脚、主从配对、有线隔离与无线台架测试说明 |
-| `tools/serial_monitor/tilt_probe.py` | USB-UART 角度注入、坏 CRC/无效/重复包测试 |
-| `tools/tests/test_tilt_protocol.c` | 主机 CRC 标准向量、单比特损坏与帧恢复测试 |
-| `tools/tests/test_tilt_link.py` | 用真实发送/接收处理代码和模拟时钟/UART 验证峰值、刷新及失效状态机 |
+| `Firmware/Common/tilt_protocol.h` | 梯端 StdPeriph 与 PC 共用的 16 字节 CRC 遥测帧定义/解析 |
+| `Firmware/LevelingBoard/Robot/tilt_sender.c/.h` | 梯端 JDY UART4 遥测、峰值统计和刷新 token 幂等处理 |
+| `Firmware/CloudLadder/Src/serial_control.c` | 接收电脑转发的 `TILT,DATA` 并设置 OLED 数据有效期 |
+| `tools/pc_controller/tilt_bridge.py` | JDY 蓝牙字节流解析、CRC 校验和底座文本帧生成 |
+| `tools/pc_controller/controller.py` | 同时打开底座 USB COM 和 JDY 蓝牙 COM；F3 经蓝牙刷新、转发遥测 |
+| `tools/tilt_link_test.md` | 双 COM 接线、启动命令、F3 与台架验证步骤 |
+| `tools/serial_monitor/tilt_probe.py` | USB 注入 `TILT,DATA`，单独验证底座 OLED 与失效超时 |
+| `tools/tests/test_tilt_protocol.c` | C 协议 CRC、帧恢复、损坏与范围测试 |
+| `tools/tests/test_tilt_bridge.py` | PC 二进制帧解析、重同步、去重、刷新帧及 ASCII 转发测试 |
+| `tools/tests/test_tilt_link.py` | 真实梯端发送状态逻辑的主机测试，不触及调平 PID |

@@ -1,88 +1,9 @@
-"""Host-run the actual receiver state machine with mocked clock/UART/OLED."""
+"""Host-test the real StdPeriph peak/reset state without touching the PID."""
 from pathlib import Path
 import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-source = (ROOT / "Firmware/CloudLadder/Src/tilt_link.c").read_text()
-source = "\n".join(line for line in source.splitlines() if not line.startswith("#include"))
-for name in ("TiltLink_Init", "UART4_IRQHandler"):
-    start = source.index("void " + name + "(")
-    body = source.index("{", start)
-    end, depth = body + 1, 1
-    while depth:
-        depth += (source[end] == "{") - (source[end] == "}")
-        end += 1
-    source = source[:start] + source[end:]
-prefix = r'''
-#include <stdint.h>
-#include <stdbool.h>
-#include <stdio.h>
-#include <string.h>
-#include <assert.h>
-#include "tilt_protocol.h"
-typedef struct { int dummy; } UART_HandleTypeDef;
-UART_HandleTypeDef huart2;
-static uint32_t clock_ms;
-static bool visible;
-static int16_t shown;
-static char reply[128];
-static unsigned transmissions;
-static uint32_t HAL_GetTick(void) { return clock_ms; }
-static uint32_t __get_PRIMASK(void) { return 0; }
-static void __disable_irq(void) {}
-static void __set_PRIMASK(uint32_t mask) { (void)mask; }
-static void OledDisplay_SetTiltTenths(int16_t angle, bool valid) { shown=angle; visible=valid; }
-static int HAL_UART_Transmit(UART_HandleTypeDef *u, uint8_t *b, uint16_t n, unsigned wait)
-{
-  (void)wait;
-  if (u==&huart2) { memcpy(reply,b,n); reply[n]=0; }
-  else transmissions++;
-  return 0;
-}
-'''
-suffix = r'''
-static void inject(uint16_t seq, uint32_t token, uint8_t valid, uint16_t maximum, int corrupt)
-{
-  TiltMessage m={TILT_DATA,valid,seq,12,maximum,token};
-  uint8_t bytes[16]; unsigned i;
-  TiltEncode(bytes,&m);
-  if(corrupt) bytes[14]^=1;
-  for(i=0;i<16;i++) { rx[head]=bytes[i]; head=(head+1)&255; }
-  TiltLink_Process();
-}
-int main(void)
-{
-  inject(1,0,1,187,0); assert(visible && shown==187);
-  clock_ms=1000; inject(1,0,1,187,0); /* duplicate does not renew lease */
-  clock_ms=1501; TiltLink_Process(); assert(!visible);
-  inject(2,0,1,190,1); assert(!visible); /* bad CRC */
-  inject(2,0,0,190,0); assert(!visible); /* invalid sensor */
-  inject(3,0,1,190,0); assert(visible);
-  assert(TiltLink_Reset(123)); TiltLink_Process(); assert(!visible && transmissions==1);
-  clock_ms+=300; TiltLink_Process(); assert(transmissions==2);
-  inject(4,0,1,190,0); assert(!visible && resetting); /* stale epoch */
-  inject(5,123,1,15,0); assert(visible && shown==15 && !resetting);
-  assert(strstr(reply,"ACK,TILT,RESET,123"));
-  TiltLink_Reset(456); clock_ms+=5000; TiltLink_Process();
-  assert(!visible && reset_failed && strstr(reply,"NACK,TILT,TIMEOUT,456"));
-  inject(6,123,1,20,0); assert(!visible); /* old epoch after timeout */
-  inject(7,456,1,21,0); assert(visible && !reset_failed); /* late acknowledgement */
-  rx_error=true; TiltLink_Process(); assert(!visible);
-  clock_ms=0xFFFFFF00U; inject(8,456,1,22,0); assert(visible);
-  clock_ms=0x00000500U; TiltLink_Process(); assert(!visible); /* clock wrap */
-  puts("tilt receiver: duplicate/CRC rejection, timeout, sensor validity, reset retry/ack/timeout and wrap passed");
-  return 0;
-}
-'''
-with tempfile.TemporaryDirectory() as directory:
-    c = Path(directory) / "receiver.c"
-    exe = Path(directory) / "receiver.exe"
-    c.write_text(prefix + source + suffix)
-    subprocess.run(["gcc", "-std=c99", "-Wall", "-Wextra", "-Werror",
-                    "-I", str(ROOT / "Firmware/Common"), str(c), "-o", str(exe)], check=True)
-    subprocess.run([str(exe)], check=True)
-
 # Exercise the actual StdPeriph peak/reset state without touching its PID.
 sender = (ROOT / "Firmware/LevelingBoard/Robot/tilt_sender.c").read_text()
 sender = "\n".join(line for line in sender.splitlines() if not line.startswith("#include"))

@@ -1,7 +1,7 @@
 # 调平板固件（独立核心板）
 
 比赛版采用**双板架构**：主控 H60 只跑步进与遥控，调平拆到这块独立的 F407VET6 核心板上。
-调平全自动；新增 JDY-31B 从机，经 UART4 向底座 HC-05 主机上报本轮最大倾角，并接受电脑 F3 刷新请求。
+调平全自动；JDY-31B 从机通过 UART4 向电脑蓝牙 SPP 上报本轮最大倾角，电脑遥控程序再经 H60 USB 串口转发给底座 OLED。F3 刷新请求由电脑经 JDY 双向链路转达。
 
 ## 硬件
 
@@ -69,4 +69,4 @@ CFG_SEEK_NEAR 1.0 / CFG_DIR 1.0
 
 ## 蓝牙遥测
 
-UART4 PC10→JDY RXD、PC11←JDY TXD，9600/8N1，模块与本板共地；照片底板 VCC 用 5 V。`Robot/tilt_sender.c` 使用 TIM2 0.1 ms 时基、UART4 TXE 中断异步发包；工程用它替代旧 `ax_uart4.c`，避免重复中断入口。峰值沿用 `Read_Angle` 的有效角度绝对值；相同刷新 token 不重复清零。协议见根目录 `communication_protocols.md`；配对和测试见 `tools/tilt_link_test.md`。
+UART4 PC10→JDY RXD、PC11←JDY TXD，9600/8N1，模块与本板共地；照片底板 VCC 用 5 V。`Robot/tilt_sender.c` 使用 TIM2 0.1 ms 时基、UART4 TXE 中断异步发包；工程用它替代旧 `ax_uart4.c`，避免重复中断入口。峰值沿用 `Read_Angle` 的有效角度绝对值；相同刷新 token 不重复清零。电脑蓝牙 SPP 连接 JDY 从机；完整桥接协议及测试见根目录 `communication_protocols.md` 和 `tools/tilt_link_test.md`。

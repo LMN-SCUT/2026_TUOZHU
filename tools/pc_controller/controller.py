@@ -198,7 +198,7 @@ def parse_target_value(prompt: str, minimum: int, maximum: int) -> int:
 
 @contextmanager
 def open_controller_ports(base_name: str, tilt_name: str | None):
-    """Open base USB and optional ladder Bluetooth virtual COM ports."""
+    """Open the required base USB port and optional JDY Bluetooth port."""
     with serial.Serial(base_name, BAUD_RATE, timeout=0.05, write_timeout=0.5) as base_port:
         try:
             # H60 DTR is wired to the automatic ISP circuit.
@@ -207,7 +207,13 @@ def open_controller_ports(base_name: str, tilt_name: str | None):
         except Exception:
             pass
         if tilt_name:
-            with serial.Serial(tilt_name, 9600, timeout=0.05, write_timeout=0.5) as tilt_port:
+            try:
+                tilt_serial = serial.Serial(tilt_name, 9600, timeout=0.05, write_timeout=0.5)
+            except (serial.SerialException, OSError) as exc:
+                print(f"Bluetooth tilt port {tilt_name} unavailable; keyboard control will continue: {exc}")
+                yield base_port, None
+                return
+            with tilt_serial as tilt_port:
                 try:
                     tilt_port.dtr = False
                     tilt_port.rts = False
@@ -229,7 +235,6 @@ def read_tilt_stream(
             chunk = port.read(64)
         except (serial.SerialException, OSError) as exc:
             tilt_queue.put(f"SERIAL_ERROR,{exc}")
-            stop_event.set()
             return
         if chunk:
             for frame in parser.feed(chunk):
@@ -239,15 +244,17 @@ def read_tilt_stream(
 def forward_tilt_updates(
     tilt_queue: queue.Queue[TiltFrame | str],
     base_port: serial.Serial,
-) -> None:
+) -> bool:
+    """Forward queued tilt data; return false if the optional BT link failed."""
     while True:
         try:
             item = tilt_queue.get_nowait()
         except queue.Empty:
-            return
+            return True
         if isinstance(item, str):
             if item.startswith("SERIAL_ERROR,"):
-                raise serial.SerialException(item.removeprefix("SERIAL_ERROR,"))
+                print(f"Bluetooth tilt link lost; keyboard control continues: {item.removeprefix('SERIAL_ERROR,')}")
+                return False
             continue
         send_line(base_port, base_line(item))
 
@@ -441,8 +448,9 @@ def run() -> int:
 
                 next_control_at = time.monotonic()
                 while not stop_event.is_set():
-                    if tilt_port is not None:
-                        forward_tilt_updates(tilt_queue, port)
+                    if tilt_port is not None and not forward_tilt_updates(tilt_queue, port):
+                        tilt_port = None
+                        print("Tilt display and F3 reset are unavailable until restart; USB keyboard control remains active.")
                     focused = console_is_foreground(terminal_process_ids)
                     keys_down = {key for key in POLLED_KEYS if key_is_down(key)}
                     space_stop_latched = update_space_stop_latch(space_stop_latched, keys_down)
@@ -483,23 +491,27 @@ def run() -> int:
                         deadline = time.monotonic() + 6.0
                         next_reset_send = 0.0
                         reset_confirmed = False
-                        while time.monotonic() < deadline and not stop_event.is_set():
-                            now = time.monotonic()
-                            if now >= next_reset_send:
-                                tilt_port.write(encode(RESET, token))
-                                next_reset_send = now + 0.3
-                            try:
-                                item = tilt_queue.get(timeout=0.05)
-                            except queue.Empty:
-                                continue
-                            if isinstance(item, str):
-                                if item.startswith("SERIAL_ERROR,"):
-                                    raise serial.SerialException(item.removeprefix("SERIAL_ERROR,"))
-                                continue
-                            send_line(port, base_line(item))
-                            if item.token == token:
-                                reset_confirmed = True
-                                break
+                        try:
+                            while time.monotonic() < deadline and not stop_event.is_set():
+                                now = time.monotonic()
+                                if now >= next_reset_send:
+                                    tilt_port.write(encode(RESET, token))
+                                    next_reset_send = now + 0.3
+                                try:
+                                    item = tilt_queue.get(timeout=0.05)
+                                except queue.Empty:
+                                    continue
+                                if isinstance(item, str):
+                                    if item.startswith("SERIAL_ERROR,"):
+                                        raise serial.SerialException(item.removeprefix("SERIAL_ERROR,"))
+                                    continue
+                                send_line(port, base_line(item))
+                                if item.token == token:
+                                    reset_confirmed = True
+                                    break
+                        except (serial.SerialException, OSError) as exc:
+                            tilt_port = None
+                            print(f"Bluetooth tilt link lost during F3; keyboard control is available: {exc}")
                         if reset_confirmed:
                             print("Peak tilt refreshed by ladder MCU. Press R to resume motion.")
                         else:

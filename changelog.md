@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-13 / 蓝牙遥测故障时保留 USB 键盘遥控
+- Changed: `tools/pc_controller/controller.py` 将 JDY 蓝牙端口作为可选链路：启动时 COM 打不开、运行中读错误或 F3 写入失败时，仅禁用倾角转发/F3 刷新，保留底座 USB 线控主循环。接线测试说明注明底座 USB COM 必须有效、蓝牙 COM 可省略。
+- Decision: 不让非关键遥测链路的故障停止电机控制程序；底座 USB 链路本身不可用仍无法遥控，需选择实际 H60/CH9102 COM。
+- Verification: Python 编译检查通过；5 项 PC 桥/端口故障测试通过；未接硬件做 COM 中断实测。
+- Status/follow-up: 需要重新检查底座 USB COM 号；JDY 不可用时可用 `py tools/pc_controller/controller.py <base-com>` 运行普通遥控。
+
+
 ## 2026-12-13 / 暂时禁用 H60 蜂鸣器提示
 - Changed: `Firmware/CloudLadder/Src/status_indicator.c` 移除运行状态下蜂鸣器的 500 ms 间歇置位；初始化、运行和待机时均保持蜂鸣器低电平。`hardware_interfaces.md` 标注当前临时禁用。
 - Decision: 只停用声音提示，不改变红绿 LED、遥控模式或电机状态逻辑；后续需要恢复时重新启用蜂鸣器驱动调用。

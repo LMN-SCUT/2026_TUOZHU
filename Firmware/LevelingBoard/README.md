@@ -51,9 +51,10 @@ CH340 接 PA9/PA10 + GND，BOOT0 接高后复位，再用 115200 烧录。
 见 `Robot/main.c` 头部：
 
 ```
-CFG_KP 0.35 / CFG_KI 0.35 / CFG_KD 0.02
-CFG_FILTER_ALPHA 0.40 / CFG_DEAD_BAND 0.5
-CFG_SEEK_NEAR 1.0 / CFG_DIR 1.0
+CFG_KP 0.22 / CFG_KI 0.25 / CFG_KD 0.02
+CFG_FILTER_ALPHA 0.40 / CFG_DEAD_BAND 0.5 / CFG_OUT_MAX 90
+CFG_SLEW_MAX 1.5 / CFG_SEEK_NEAR 1.0 / CFG_DIR +1
+寻平三档 1.5 / 0.8 / 0.3（每 20 ms 的舵机步长）
 ```
 
 方向反了（越调越歪）就把 `CFG_DIR` 改成 `-1.0`。

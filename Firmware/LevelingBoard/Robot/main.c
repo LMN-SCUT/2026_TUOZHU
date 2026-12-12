@@ -7,7 +7,6 @@
 #include "ax_led.h"
 #include "ax_uart1.h"
 #include "ax_servo.h"
-#include "tilt_sender.h"
 
 /* ================================================================
  *  梯端平台调平 v2
@@ -33,7 +32,7 @@
 #define CFG_CENTER          90.0f    /* 舵机中位（90 ↔ 1500us），硬件刻度 */
 #define CFG_SERVO_MIN       0.0f     /* 舵机允许的最小刻度 */
 #define CFG_SERVO_MAX       180.0f   /* 舵机允许的最大刻度 */
-#define CFG_DIR             1.0f     /* 控制方向：+1 或 -1。越调越歪就改符号 */
+#define CFG_DIR             1.0f      /* 控制方向：+1 或 -1。越调越歪就改符号 */
 
 /* ---- PID ---- */
 /* 环增益 = KP × 传动比。传动比是"舵机转 1° 平台转几度"。
@@ -43,27 +42,27 @@
  *   传动比 1.0 → KP 约 0.3 ~ 0.5
  *   传动比 2.0 → KP 约 0.15~ 0.25
  * 先从小往大加，出现来回抖就往回收 20%。 */
-#define CFG_KP              0.35f
-#define CFG_KI              0.35f    /* 消静差；加大会过冲，减小会慢 */
+#define CFG_KP              0.22f
+#define CFG_KI              0.25f    /* 消静差；加大会过冲，减小会慢 */
 #define CFG_KD              0.02f    /* 抑制过冲和晃动，0.01~0.05；有噪声就减 */
 
 /* 误差限幅：大角度时把误差按这个值封顶，
  * 否则输出会爆掉，舵机冲到行程尽头再被甩回来，表现为剧烈晃动 */
 #define CFG_ERR_CLAMP       15.0f
 
-#define CFG_OUT_MAX         80.0f    /* 输出限幅：必须够得着水平点，否则卡半路 */
+#define CFG_OUT_MAX         90.0f    /* 输出限幅：必须够得着水平点，否则卡半路 */
 #define CFG_INTEG_MAX       400.0f   /* 积分限幅 */
 #define CFG_DEAD_BAND       0.5f     /* 死区（度）：误差小于它不动作 */
 #define CFG_FILTER_ALPHA    0.40f    /* 滤波：越小越平滑但越慢 */
-#define CFG_SLEW_MAX        2.5f     /* 每周期舵机最大变化量；越大越快也越抖 */
+#define CFG_SLEW_MAX        1.5f     /* 每周期舵机最大变化量；越大越快也越抖 */
 #define CFG_LOOP_MS         20       /* 控制周期，与舵机 50Hz PWM 对齐 */
 
 /* ---- 启动寻平 ---- */
 #define CFG_SEEK_ENABLE     1        /* 1 = 上电先快速走到水平附近；0 = 直接进 PID */
 #define CFG_SEEK_NEAR       1.0f     /* 寻平结束判据（度） */
-#define CFG_SEEK_STEP_FAST  3.0f     /* |A|>10° 时每周期走多少刻度 */
-#define CFG_SEEK_STEP_MID   1.5f     /* 3°<|A|<10° */
-#define CFG_SEEK_STEP_SLOW  0.6f     /* |A|<3° */
+#define CFG_SEEK_STEP_FAST  1.5f     /* |A|>10° 时每周期走多少刻度 */
+#define CFG_SEEK_STEP_MID   0.8f     /* 3°<|A|<10° */
+#define CFG_SEEK_STEP_SLOW  0.3f     /* |A|<3° */
 #define CFG_SEEK_MAX_CYCLE  600      /* 最多循环次数（600×20ms = 12 秒） */
 
 /* ---- 指示灯 ---- */
@@ -102,7 +101,7 @@ static u16   s_i2c_fail = 0;     /* 连续坏点次数，用于故障保护 */
  * ================================================================ */
 static void I2C_Delay(void)
 {
-    volatile u16 i = 400;
+    volatile u16 i = 120;
     while (i--);
 }
 
@@ -304,7 +303,6 @@ static float Read_Angle(void)
     if (MPU_ReadAccel(&ax, &ay, &az))
     {
         s_i2c_fail++;
-        TiltSender_Sample(0.0f, 0);
         return s_last_angle;
     }
 
@@ -312,15 +310,13 @@ static float Read_Angle(void)
     if (mag < 0.5f || mag > 1.5f)          /* 模长异常，按坏点计 */
     {
         s_i2c_fail++;
-        TiltSender_Sample(0.0f, 0);
         return s_last_angle;
     }
 
     /* 固定用 X 分量算倾角（绕 Y 轴）。
      * 不要做成"两轴取大者"——两轴数值接近时会来回切换，输出跳变会把控制打乱 */
-    ang = atan2f(-az, sqrtf(ax * ax + ay * ay)) * 57.2957795f;
+    ang = atan2f(-ax, sqrtf(ay * ay + az * az)) * 57.2957795f;
 
-    TiltSender_Sample(ang, 1);
     s_last_angle = ang;
     s_i2c_fail   = 0;                      /* 连续读到有效数据，清零 */
     return s_last_angle;
@@ -413,7 +409,6 @@ int main(void)
     AX_DELAY_Init();
     AX_LED_Init();
     AX_UART1_Init(115200);
-    TiltSender_Init();
 
     printf("\r\n===== Leveling v2 =====\r\n");
 
@@ -424,7 +419,7 @@ int main(void)
     if (MPU_Init() != 0)
     {
         printf("MPU6050 NO ACK\r\n");
-        while (1) { TiltSender_Process(); AX_LED_Red_Toggle(); AX_Delayms(150); }
+        while (1) { AX_LED_Red_Toggle(); AX_Delayms(150); }
     }
 
     /* 预热采样 */
@@ -513,6 +508,7 @@ int main(void)
             last_print = tick;
             printf("A:");
             Print1(filt);
+            printf(" CCR:"); printf("%d", (int)TIM10->CCR1);
             printf(" SERVO:");
             Print1(s_cmd);
             if (sensor_bad) printf("  SENSOR-ERR");

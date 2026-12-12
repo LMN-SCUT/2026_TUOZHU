@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-13 / 恢复 H60 蜂鸣器运行提示
+- Changed: `Firmware/CloudLadder/Src/status_indicator.c` 恢复遥控运行时 500 ms 响/500 ms 停的蜂鸣器提示；初始化和非运行状态仍将输出置低。此前运行时临时禁音到此结束。
+- Decision: 恢复 develop 原有的声光状态反馈，不改红绿 LED、电机控制或调平程序。
+- Verification: Keil CloudLadder 构建 0 错误、0 警告；实物声音尚需上板确认。
+- Status/follow-up: 本地 develop 提交后推送 develop，并将该提交快进推送到 main。
+
+
 ## 2026-12-13 / 蓝牙遥测故障时保留 USB 键盘遥控
 - Changed: `tools/pc_controller/controller.py` 将 JDY 蓝牙端口作为可选链路：启动时 COM 打不开、运行中读错误或 F3 写入失败时，仅禁用倾角转发/F3 刷新，保留底座 USB 线控主循环。接线测试说明注明底座 USB COM 必须有效、蓝牙 COM 可省略。
 - Decision: 不让非关键遥测链路的故障停止电机控制程序；底座 USB 链路本身不可用仍无法遥控，需选择实际 H60/CH9102 COM。
